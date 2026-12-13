@@ -1,0 +1,136 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using ValetNgebut.Core;
+using ValetNgebut.Data;
+using ValetNgebut.Entities;
+using ValetNgebut.Input;
+
+namespace ValetNgebut.Tests.PlayMode
+{
+    public class CarPhysicsAndCollisionTests
+    {
+        private GameObject _inputGo;
+        private GameObject _carGo;
+        private GameObject _playerGo;
+        private GameObject _bridgeGo;
+        private CarDataSO _carData;
+        private GameInputReader _input;
+        private CarPhysics2D _physics;
+        private CarDamageHandler _damage;
+        private CarInteraction _interaction;
+        private PlayerInteractor _interactor;
+        private Rigidbody2D _rb;
+
+        [SetUp]
+        public void SetUp()
+        {
+            GameEvents.ClearAll();
+            Physics2D.gravity = Vector2.zero;
+
+            int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
+            int bridgeLayer = LayerMask.NameToLayer("PedestrianBridge");
+            if (playerCarLayer >= 0 && bridgeLayer >= 0)
+                Physics2D.IgnoreLayerCollision(playerCarLayer, bridgeLayer, false);
+
+            _carData = ScriptableObject.CreateInstance<CarDataSO>();
+
+            _inputGo = new GameObject("InputReader");
+            _input = _inputGo.AddComponent<GameInputReader>();
+
+            _carGo = new GameObject("TestCar");
+            if (playerCarLayer >= 0) _carGo.layer = playerCarLayer;
+            _rb = _carGo.AddComponent<Rigidbody2D>();
+            var col = _carGo.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(0.6f, 1.1f);
+            _carGo.AddComponent<CarStateMachine>();
+            _physics = _carGo.AddComponent<CarPhysics2D>();
+            _carGo.AddComponent<CarAutopilot>();
+            _damage = _carGo.AddComponent<CarDamageHandler>();
+            _interaction = _carGo.AddComponent<CarInteraction>();
+            _physics.Configure(_carData, _input, null);
+
+            _playerGo = new GameObject("Player");
+            _playerGo.AddComponent<Rigidbody2D>();
+            _playerGo.AddComponent<PlayerMovement>().Configure(_input, null);
+            _interactor = _playerGo.AddComponent<PlayerInteractor>();
+            _interactor.Configure(_input);
+
+            _bridgeGo = new GameObject("PedestrianBridge");
+            if (bridgeLayer >= 0) _bridgeGo.layer = bridgeLayer;
+            _bridgeGo.transform.position = new Vector3(1.2f, 0f, 0f);
+            var bCol = _bridgeGo.AddComponent<BoxCollider2D>();
+            bCol.size = new Vector2(0.4f, 3f);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            GameEvents.ClearAll();
+            Object.Destroy(_inputGo);
+            Object.Destroy(_carGo);
+            Object.Destroy(_playerGo);
+            Object.Destroy(_bridgeGo);
+            Object.DestroyImmediate(_carData);
+        }
+
+        [UnityTest]
+        public IEnumerator VelocityDecomposition_DampsLateralVelocity()
+        {
+            _physics.SetDriverInputEnabled(true);
+            _rb.linearVelocity = new Vector2(4.0f, 0f); // Pure sideways drift relative to transform.up (0,1)
+            yield return new WaitForFixedUpdate();
+
+            Assert.Less(_rb.linearVelocity.x, 3.2f, "Lateral velocity must be damped by driftFactor.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerCar_IsBlockedByPedestrianBridge()
+        {
+            _carGo.transform.position = Vector3.zero;
+            _carGo.transform.rotation = Quaternion.Euler(0f, 0f, -90f); // Facing right
+            _physics.SetDriverInputEnabled(true);
+            _input.SetSyntheticMove(new Vector2(0f, 1f));
+
+            for (int i = 0; i < 40; i++)
+                yield return new WaitForFixedUpdate();
+
+            Assert.Less(_carGo.transform.position.x, 1.1f, "PlayerCar must be blocked by PedestrianBridge.");
+        }
+
+        [UnityTest]
+        public IEnumerator CarInteraction_RejectsExitWhenSpeedAboveThreshold()
+        {
+            var sm = _carGo.GetComponent<CarStateMachine>();
+            sm.TransitionTo(CarState.DrivenToPark);
+            _interactor.EnterVehicle(_carGo.transform, _interaction, _rb);
+
+            _rb.linearVelocity = new Vector2(0f, 1.0f); // > 0.50 u/s
+            yield return new WaitForFixedUpdate();
+            Assert.IsFalse(_interaction.CanInteract(_interactor));
+
+            _rb.linearVelocity = new Vector2(0f, 0.2f); // < 0.50 u/s
+            yield return new WaitForFixedUpdate();
+            Assert.IsTrue(_interaction.CanInteract(_interactor));
+        }
+
+        [UnityTest]
+        public IEnumerator CarDamageHandler_EnforcesHalfSecondCooldown()
+        {
+            int wallLayer = LayerMask.NameToLayer("WallPillar");
+            if (wallLayer < 0) wallLayer = 0;
+
+            Assert.IsTrue(_damage.ApplyCollisionHit(wallLayer));
+            Assert.AreEqual(75f, _damage.CurrentHealth, 0.01f);
+
+            // Second hit within cooldown must be ignored
+            Assert.IsFalse(_damage.ApplyCollisionHit(wallLayer));
+            Assert.AreEqual(75f, _damage.CurrentHealth, 0.01f);
+
+            yield return new WaitForSeconds(0.55f);
+            Assert.IsTrue(_damage.ApplyCollisionHit(wallLayer));
+            Assert.AreEqual(50f, _damage.CurrentHealth, 0.01f);
+        }
+    }
+}

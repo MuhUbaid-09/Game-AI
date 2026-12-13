@@ -2,7 +2,7 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!78 &1
 TagManager:
-  serializedVersion: 2
+  serializedVersion: 3
   tags: []
   layers:
   - Default
@@ -11,12 +11,12 @@ TagManager:
   - 
   - Water
   - UI
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Player
+  - PlayerCar
+  - NPCCar
+  - WallPillar
+  - PedestrianBridge
+  - TriggerZone
   - 
   - 
   - 
@@ -41,3 +41,23 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: Ground
+    uniqueID: 2024493761
+    locked: 0
+  - name: Markings
+    uniqueID: 1757479406
+    locked: 0
+  - name: Entities
+    uniqueID: 1293760285
+    locked: 0
+  - name: Vehicles
+    uniqueID: 0
+    locked: 0
+  - name: Canopy
+    uniqueID: 0
+    locked: 0
+  - name: WorldUI
+    uniqueID: 380201804
+    locked: 0
+  m_RenderingLayers:
+  - Default

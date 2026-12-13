@@ -1,0 +1,27 @@
+{
+    "name": "ValetNgebut.Tests.PlayMode",
+    "rootNamespace": "ValetNgebut.Tests.PlayMode",
+    "references": [
+        "ValetNgebut.Data",
+        "ValetNgebut.Input",
+        "ValetNgebut.Core",
+        "ValetNgebut.World",
+        "ValetNgebut.Entities",
+        "ValetNgebut.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

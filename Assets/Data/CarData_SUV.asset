@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dc00d99c1d4d6242b74e26795a7055f, type: 3}
+  m_Name: CarData_SUV
+  m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.CarDataSO
+  carType: 2
+  displayName: SUV / Van VIP
+  widthPx: 76
+  heightPx: 140
+  colliderSizeWorld: {x: 0.7, y: 1.32}
+  maxForwardSpeed: 4.9
+  maxReverseSpeed: 2.4
+  acceleration: 7.2
+  brakeDeceleration: 10
+  turnSpeedDeg: 175
+  baseDriftFactor: 0.72
+  handbrakeDriftFactor: 0.92
+  colorPalette:
+  - {r: 0.92, g: 0.28, b: 0.25, a: 1}
+  - {r: 0.22, g: 0.56, b: 0.92, a: 1}
+  - {r: 0.96, g: 0.76, b: 0.18, a: 1}
+  - {r: 0.26, g: 0.78, b: 0.45, a: 1}
+  - {r: 0.95, g: 0.52, b: 0.18, a: 1}
+  - {r: 0.64, g: 0.35, b: 0.85, a: 1}
+  - {r: 0.92, g: 0.94, b: 0.96, a: 1}

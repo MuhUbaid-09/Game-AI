@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dc00d99c1d4d6242b74e26795a7055f, type: 3}
+  m_Name: CarData_Sport
+  m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.CarDataSO
+  carType: 1
+  displayName: Mobil Sport
+  widthPx: 68
+  heightPx: 125
+  colliderSizeWorld: {x: 0.62, y: 1.18}
+  maxForwardSpeed: 6.8
+  maxReverseSpeed: 3
+  acceleration: 11
+  brakeDeceleration: 12.5
+  turnSpeedDeg: 240
+  baseDriftFactor: 0.9
+  handbrakeDriftFactor: 0.96
+  colorPalette:
+  - {r: 0.92, g: 0.28, b: 0.25, a: 1}
+  - {r: 0.22, g: 0.56, b: 0.92, a: 1}
+  - {r: 0.96, g: 0.76, b: 0.18, a: 1}
+  - {r: 0.26, g: 0.78, b: 0.45, a: 1}
+  - {r: 0.95, g: 0.52, b: 0.18, a: 1}
+  - {r: 0.64, g: 0.35, b: 0.85, a: 1}
+  - {r: 0.92, g: 0.94, b: 0.96, a: 1}

@@ -1,0 +1,20 @@
+{
+    "name": "ValetNgebut.UI",
+    "rootNamespace": "ValetNgebut.UI",
+    "references": [
+        "ValetNgebut.Data",
+        "ValetNgebut.Core",
+        "ValetNgebut.Entities",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

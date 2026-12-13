@@ -1,0 +1,19 @@
+{
+    "name": "ValetNgebut.Entities",
+    "rootNamespace": "ValetNgebut.Entities",
+    "references": [
+        "ValetNgebut.Data",
+        "ValetNgebut.Input",
+        "ValetNgebut.Core",
+        "ValetNgebut.World"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

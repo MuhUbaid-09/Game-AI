@@ -1,0 +1,138 @@
+using UnityEngine;
+using ValetNgebut.Core;
+using ValetNgebut.Data;
+using ValetNgebut.World;
+
+namespace ValetNgebut.Entities
+{
+    [RequireComponent(typeof(Rigidbody2D))]
+    public class NPCTrafficController : MonoBehaviour
+    {
+        [Header("Traffic Movement (World Units/sec at 100 PPU)")]
+        [SerializeField] private float cruiseSpeed = 2.5f;
+        [SerializeField] private float rayDistance = 0.85f;
+        [SerializeField] private float angryBlockThresholdSec = 5.0f;
+        [SerializeField] private float honkIntervalSec = 1.8f;
+        [SerializeField] private float playerKnockbackSpeed = 4.2f;
+
+        private Rigidbody2D _rb;
+        private Collider2D _selfCollider;
+        private ArenaBounds _arenaBounds;
+        private EconomyManager _economy;
+
+        private Vector2 _moveDirection = Vector2.down;
+        private float _blockedByPlayerTimer;
+        private float _honkTimer;
+        private bool _angryTriggeredForCurrentBlock;
+
+        public NPCState CurrentState { get; private set; } = NPCState.Cruising;
+        public float BlockedByPlayerTimer => _blockedByPlayerTimer;
+
+        public void SetAngryThresholdForTest(float seconds)
+        {
+            angryBlockThresholdSec = seconds;
+        }
+
+        private void Awake()
+        {
+            _rb = GetComponent<Rigidbody2D>();
+            _selfCollider = GetComponent<Collider2D>();
+            _rb.gravityScale = 0f;
+            _rb.freezeRotation = true;
+        }
+
+        public void Initialize(Vector2 direction, float speed, ArenaBounds bounds, EconomyManager economy)
+        {
+            _moveDirection = direction.normalized;
+            cruiseSpeed = speed;
+            _arenaBounds = bounds;
+            _economy = economy;
+
+            float angle = Mathf.Atan2(_moveDirection.y, _moveDirection.x) * Mathf.Rad2Deg - 90f;
+            transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        private void FixedUpdate()
+        {
+            if (_rb == null) return;
+
+            CheckForwardObstruction(out bool blockedByAny, out bool blockedByPlayerCar);
+
+            if (blockedByAny)
+            {
+                CurrentState = NPCState.Blocked;
+                _rb.linearVelocity = Vector2.zero;
+
+                if (blockedByPlayerCar)
+                {
+                    _blockedByPlayerTimer += Time.fixedDeltaTime;
+                    _honkTimer -= Time.fixedDeltaTime;
+                    if (_honkTimer <= 0f)
+                    {
+                        _honkTimer = honkIntervalSec;
+                        GameEvents.RaiseAudioSfx("NPCHonk");
+                    }
+
+                    if (_blockedByPlayerTimer > angryBlockThresholdSec && !_angryTriggeredForCurrentBlock)
+                    {
+                        _angryTriggeredForCurrentBlock = true;
+                        _economy?.DeductStar("Memblokir Jalan Utama!", transform.position);
+                        GameEvents.RaiseNPCAngry(transform.position);
+                    }
+                }
+            }
+            else
+            {
+                CurrentState = NPCState.Cruising;
+                _blockedByPlayerTimer = 0f;
+                _honkTimer = 0f;
+                _angryTriggeredForCurrentBlock = false;
+                _rb.linearVelocity = _moveDirection * cruiseSpeed;
+            }
+
+            if (_arenaBounds != null && _arenaBounds.IsOutsideBounds(transform.position, 2.2f))
+            {
+                Destroy(gameObject);
+            }
+        }
+
+        private void CheckForwardObstruction(out bool blockedByAny, out bool blockedByPlayerCar)
+        {
+            blockedByAny = false;
+            blockedByPlayerCar = false;
+
+            int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
+            int npcCarLayer = LayerMask.NameToLayer("NPCCar");
+            int mask = 0;
+            if (playerCarLayer >= 0) mask |= (1 << playerCarLayer);
+            if (npcCarLayer >= 0) mask |= (1 << npcCarLayer);
+            if (mask == 0) mask = ~0;
+
+            RaycastHit2D[] hits = Physics2D.RaycastAll(transform.position, _moveDirection, rayDistance, mask);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D hitCol = hits[i].collider;
+                if (hitCol == null || hitCol == _selfCollider || hitCol.isTrigger) continue;
+
+                blockedByAny = true;
+                if (hitCol.gameObject.layer == playerCarLayer || hitCol.GetComponentInParent<CarStateMachine>() != null)
+                {
+                    blockedByPlayerCar = true;
+                    return;
+                }
+            }
+        }
+
+        private void OnCollisionEnter2D(Collision2D collision)
+        {
+            var playerMove = collision.gameObject.GetComponent<PlayerMovement>();
+            if (playerMove != null)
+            {
+                Vector2 pushDir = ((Vector2)playerMove.transform.position - (Vector2)transform.position).normalized;
+                if (pushDir.sqrMagnitude < 0.01f) pushDir = Vector2.right;
+                playerMove.ApplyKnockback(pushDir * playerKnockbackSpeed, 0.35f);
+                GameEvents.RaiseAudioSfx("Crash");
+            }
+        }
+    }
+}

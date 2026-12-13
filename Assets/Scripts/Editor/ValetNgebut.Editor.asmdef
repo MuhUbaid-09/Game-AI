@@ -1,0 +1,23 @@
+{
+    "name": "ValetNgebut.Editor",
+    "rootNamespace": "ValetNgebut.Editor",
+    "references": [
+        "ValetNgebut.Data",
+        "ValetNgebut.Input",
+        "ValetNgebut.Core",
+        "ValetNgebut.World",
+        "ValetNgebut.Entities",
+        "ValetNgebut.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
