@@ -44,6 +44,14 @@ namespace ValetNgebut.Core
             if (shiftManager != null) shiftManager.OnShiftTimeExpired -= HandleShiftTimeExpired;
             GameEvents.OnStarsChanged -= HandleStarsChanged;
             Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus)
+                UpdateCursorLock(CurrentState);
         }
 
         private void OnDestroy()
@@ -117,6 +125,17 @@ namespace ValetNgebut.Core
             if (_introCoroutine != null) StopCoroutine(_introCoroutine);
             shiftManager?.StopShift();
             SetState(GameState.MainMenu);
+        }
+
+        public void QuitGame()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public void TriggerGameOver()
@@ -219,7 +238,15 @@ namespace ValetNgebut.Core
             bool gameplayActive = next == GameState.ShiftActive;
             Time.timeScale = next == GameState.Paused ? 0f : 1f;
             inputReader?.SetGameplayEnabled(gameplayActive);
+            UpdateCursorLock(next);
             GameEvents.RaiseGameStateChanged(next);
+        }
+
+        private static void UpdateCursorLock(GameState state)
+        {
+            bool lockCursor = state == GameState.ShiftActive;
+            Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !lockCursor;
         }
     }
 }

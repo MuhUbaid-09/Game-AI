@@ -48,7 +48,7 @@ Aturan ketergantungan utama: **`ValetNgebut.World` tidak boleh mereferensikan `V
     - `FollowParkingLotExit`: Mobil `PickUp` yang *rage-quit* saat masih di slot parkir langsung keluar via lorong atas/bawah ke `MainRoad` selatan.
     - Sensor `BoxCastAll` mengikuti tangen kurva di depan (`HasObstacleAhead`) + anti-deadlock (`exitUnblockTimeoutSec = 1.4f`).
   - `CarInteraction.cs`: Interaksi ambil kunci, masuk/keluar mobil, parkir **tanpa auto-snap** (mempertahankan posisi & kemiringan alami mobil di dalam `ParkingSlot.CanParkHere`), handover di `PickUpZone`, serta pelepasan otomatis jika keluar dari mobil `AbandonedLocked`.
-  - `CarDamageHandler.cs`: HP mobil (`100`), damage tabrakan dengan cooldown `0.5s`, camera shake & SFX.
+  - `CarDamageHandler.cs`: HP mobil (`100`), damage tabrakan dengan cooldown immunity (`2.5s` pada prefab `CityCar`, `SportCar`, `SUVCar`, plus `GrantCollisionImmunity(1.0s)` saat baru masuk mobil & `IsCollisionImmune` blink feedback di `CarVisuals.cs`), camera shake & SFX.
   - `CarVisuals.cs`: Warna mobil, hazard lights, headlights, roof target indicator, skid trails.
 - **Guest (`Guest/`):**
   - `GuestController.cs`: Mengelola timer kesabaran `DropOff` & `PickUp`, animasi menunggu di trotoar (`dropOffSidewalkOffset = 0.72f` di sebelah kiri mobil pada posisi karpet lobi), `guestCollider` (`CircleCollider2D` `Layer 12: Guest`) yang aktif saat menunggu, `NudgeOverlappingPlayerClear()` agar tidak menjebak Player saat spawn, serta logika *rage-quit* Drop-Off dan Pick-Up.
@@ -66,7 +66,7 @@ Aturan ketergantungan utama: **`ValetNgebut.World` tidak boleh mereferensikan `V
 - `HUDController.cs`: TopBar Wave/Reputasi/Saldo/Cuaca (`Tamu: X/Y` single-line `NoWrap`, tombol Pause HUD, animasi punch `$` & timer urgent), `RushHourBadge`, `LobbyOverflowBadge`, dan `InteractPrompt` (otomatis memangkas prefiks `[E] ` karena keycap `[E]` sudah tampil di sampingnya).
 - `ActiveCarHUD.cs`: Widget pojok kanan bawah saat mengemudi (tipe mobil, badge `VIP`, misi aktif, serta bar HP `CarDamageHandler` real-time).
 - `UIInteractiveButton.cs` & `UIPanelAnimator.cs`: Animasi *hover* (scale `1.07x`, lift `+3.5px`, highlight hangat) & *click* (squash + spring rebound) berbasis `Time.unscaledDeltaTime` (visual-only saat hover, tetap mulus saat `Paused`), serta transisi `PopInOnEnable` modal dan `ContinuousPulse` badge.
-- `ShiftSummaryUI.cs`, `UpgradeShopUI.cs`, `UpgradeCardUI.cs`, `PauseAndOutcomeUI.cs`: Nota Wave berbingkai krem & `UI_Tile_CreamLinen`, 4 kartu upgrade **5-level** (`PipTrack_0..4` + ikon `UpgradeDataSO` + pulsing `UpgradableBadge` `UI_Icon_Upgradable` saat affordable), **Star Repair Bar** (`ConfigureStarRepair`), serta modal `MainMenu`, `ShiftIntro`, `Pause`, `GameOver`, `Victory`.
+- `ShiftSummaryUI.cs`, `UpgradeShopUI.cs`, `UpgradeCardUI.cs`, `PauseAndOutcomeUI.cs`: Nota Wave berbingkai krem & `UI_Tile_CreamLinen`, 4 kartu upgrade **5-level** (`PipTrack_0..4` + ikon `UpgradeDataSO` + pulsing `UpgradableBadge` `UI_Icon_Upgradable` saat affordable), satu **Star Repair Bar** terpadu (`StarRepairBar` tanpa duplikasi `StarRepairStatusPill` kecil), serta modal `MainMenu`, `ShiftIntro`, `Pause`, `GameOver`, `Victory`.
 - **Tipografi TMP Kustom (`Assets/UI/Fonts/`):** 3 Static `TMP_FontAsset` (80pt sampling, 8px padding, `1024×1024` SDFAA, `Scale = 1.0`, fallback `LiberationSans SDF`): `Limelight-Regular SDF` (headline *Art-Deco*), `PlusJakartaSans-Bold SDF` (tombol, deskripsi, label), dan `SpaceGrotesk-Bold SDF` (angka saldo, counter `Tamu: X/Y`, harga, level, keycaps, floating text).
 - `WorldSpaceBubbleUI.cs`, `OffscreenIndicatorUI.cs`, `FloatingTextSpawner.cs`, `FloatingTextItem.cs`: Bubble speech frame tamu dengan radial ring, ikon kunci/mobil (tint `CarColor`), mahkota VIP, warning `!`, pin offscreen, dan pop-in floating text.
 - **Editor Utility (`Assets/Scripts/Editor/ValetUISetupUtility.cs`):** Setup non-destruktif (`ValetNgebut/Apply Grand Hotel UI Overhaul`) untuk `MainCanvas`, prefab (`Guest.prefab`, `FloatingText.prefab`), ikon `Upgrade_*.asset`, dan importer sprite UI:
@@ -109,8 +109,8 @@ Semua perbaikan mekanik, collider, AI, dan transisi shift berikut telah diimplem
 8. **Overhaul UI Grand Hotel Art-Deco & Perbaikan 9-Slice/Tiled:** Seluruh `MainCanvas`, `Guest.prefab` bubble, dan `FloatingText.prefab` menggunakan aset `Assets/2D/UI/` (3 pola *seamless tiled* terverifikasi `2×2`, bingkai & tombol 9-slice, ikon kustom termasuk 4 ikon `Upgrade_*.asset`, teks 100% **TextMeshPro**, animasi hover/click unscaled-time, HUD `Tamu: X/Y` `NoWrap` + `UI_Icon_GuestWave`, 5 pip level upgrade, dan Star Repair Bar di `UpgradeShopPanel`). Seluruh bug 9-slice (`UI_Keycap_Plate`, `UI_Pill_Badge`, `UI_Box_CompactSlate`) sudah diperbaiki dan dijaga oleh `UIAssetAndSetupTests`.
 
 **Hasil Test Terakhir:**
-- **EditMode Tests:** `16 / 16 Passed` (`AutoSnapCriteriaTests`, `EconomyProgressionTests`, `TipCalculatorTests`, `UIAssetAndSetupTests`).
-- **PlayMode Tests:** `28 / 28 Passed` (`CarPhysicsAndCollisionTests`, `CoreLoopAndTrafficTests`, `PlayerMovementTests`, `ShiftProgressionTests`).
+- **EditMode Tests:** `19 / 19 Passed` (`AutoSnapCriteriaTests`, `EconomyProgressionTests`, `TipCalculatorTests`, `UIAssetAndSetupTests`, `AudioSetupTests`).
+- **PlayMode Tests:** `32 / 32 Passed` (`CarPhysicsAndCollisionTests`, `CoreLoopAndTrafficTests`, `PlayerMovementTests`, `ShiftProgressionTests`, `AudioSystemTests`).
 - **Unity Console:** `0` errors, `0` warnings.
 
 ---

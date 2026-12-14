@@ -17,6 +17,7 @@ namespace ValetNgebut.UI
 
         [Header("Buttons")]
         [SerializeField] private UnityEngine.UI.Button startGameButton;
+        [SerializeField] private UnityEngine.UI.Button exitGameButton;
         [SerializeField] private UnityEngine.UI.Button resumeButton;
         [SerializeField] private UnityEngine.UI.Button pauseMenuButton;
         [SerializeField] private UnityEngine.UI.Button retryButton;
@@ -84,12 +85,23 @@ namespace ValetNgebut.UI
             WireButtons();
         }
 
+        public void ConfigureExitButton(UnityEngine.UI.Button exitBtn)
+        {
+            exitGameButton = exitBtn;
+            WireButtons();
+        }
+
         private void WireButtons()
         {
             if (startGameButton != null)
             {
                 startGameButton.onClick.RemoveAllListeners();
                 startGameButton.onClick.AddListener(() => { GameEvents.RaiseAudioSfx("UIClick"); gameManager?.StartNewGame(); });
+            }
+            if (exitGameButton != null)
+            {
+                exitGameButton.onClick.RemoveAllListeners();
+                exitGameButton.onClick.AddListener(() => { GameEvents.RaiseAudioSfx("UIClick"); gameManager?.QuitGame(); });
             }
             if (resumeButton != null)
             {

@@ -19,6 +19,7 @@ namespace ValetNgebut.Input
 
         private Vector2 _syntheticMove;
         private bool _useSynthetic;
+        private bool _ownsFallbackMap;
 
         public Vector2 MoveInput => _useSynthetic
             ? _syntheticMove
@@ -50,6 +51,17 @@ namespace ValetNgebut.Input
         private void OnDestroy()
         {
             UnsubscribeCallbacks();
+            if (_ownsFallbackMap && _valetMap != null)
+            {
+                _valetMap.Disable();
+                _valetMap.Dispose();
+            }
+            _valetMap = null;
+            _moveAction = null;
+            _sprintDriftAction = null;
+            _interactAction = null;
+            _pauseAction = null;
+            _ownsFallbackMap = false;
             OnInteractPressed = null;
             OnPausePressed = null;
         }
@@ -57,6 +69,12 @@ namespace ValetNgebut.Input
         public void SetInputAsset(InputActionAsset asset)
         {
             UnsubscribeCallbacks();
+            if (_ownsFallbackMap && _valetMap != null)
+            {
+                _valetMap.Disable();
+                _valetMap.Dispose();
+            }
+            _ownsFallbackMap = false;
             inputActions = asset;
             _valetMap = null;
             InitializeActions();
@@ -108,11 +126,13 @@ namespace ValetNgebut.Input
             if (inputActions != null)
             {
                 _valetMap = inputActions.FindActionMap("Valet", false) ?? inputActions.FindActionMap("Player", false);
+                _ownsFallbackMap = false;
             }
 
             if (_valetMap == null)
             {
                 _valetMap = BuildFallbackValetMap();
+                _ownsFallbackMap = true;
             }
 
             _moveAction = _valetMap.FindAction("Move", false);

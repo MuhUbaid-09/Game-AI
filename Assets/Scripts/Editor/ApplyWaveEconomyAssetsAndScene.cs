@@ -219,6 +219,76 @@ namespace ValetNgebut.Editor
             Debug.Log($"[ApplyWaveEconomyAssetsAndScene] Attached PrefabRowAligner to {attachedCount} parking parent folders.");
         }
 
+        [MenuItem("ValetNgebut/Add MainMenu Exit Button")]
+        public static void AddMainMenuExitButton()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool needOpen = !activeScene.IsValid() || activeScene.path != MainScenePath;
+            Scene scene = needOpen
+                ? EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single)
+                : activeScene;
+
+            var pauseUi = Object.FindFirstObjectByType<PauseAndOutcomeUI>(FindObjectsInactive.Include);
+            if (pauseUi == null)
+            {
+                Debug.LogError("[ApplyWaveEconomyAssetsAndScene] PauseAndOutcomeUI not found in MainGame.unity.");
+                return;
+            }
+
+            var so = new SerializedObject(pauseUi);
+            var startBtn = so.FindProperty("startGameButton")?.objectReferenceValue as Button;
+            if (startBtn == null)
+            {
+                Debug.LogError("[ApplyWaveEconomyAssetsAndScene] startGameButton not found on PauseAndOutcomeUI.");
+                return;
+            }
+
+            var startRt = startBtn.GetComponent<RectTransform>();
+            float btnY = startRt.anchoredPosition.y;
+            startRt.anchoredPosition = new Vector2(-155f, btnY);
+            startRt.sizeDelta = new Vector2(280f, 80f);
+            EditorUtility.SetDirty(startRt);
+
+            Transform parentTf = startBtn.transform.parent;
+            Transform existingExitTf = parentTf.Find("ExitGameButton");
+            Button exitBtn;
+
+            if (existingExitTf == null)
+            {
+                GameObject exitGo = Object.Instantiate(startBtn.gameObject, parentTf, false);
+                exitGo.name = "ExitGameButton";
+                exitBtn = exitGo.GetComponent<Button>();
+
+                var exitImg = exitGo.GetComponent<Image>();
+                var crimsonSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/2D/UI/Frames/UI_Button_Crimson.png");
+                if (exitImg != null && crimsonSprite != null)
+                    exitImg.sprite = crimsonSprite;
+
+                if (exitGo.GetComponent<UIInteractiveButton>() == null)
+                    exitGo.AddComponent<UIInteractiveButton>();
+
+                var label = exitGo.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null) label.text = "KELUAR";
+            }
+            else
+            {
+                exitBtn = existingExitTf.GetComponent<Button>();
+            }
+
+            var exitRt = exitBtn.GetComponent<RectTransform>();
+            exitRt.anchoredPosition = new Vector2(155f, btnY);
+            exitRt.sizeDelta = new Vector2(280f, 80f);
+            EditorUtility.SetDirty(exitRt);
+
+            pauseUi.ConfigureExitButton(exitBtn);
+            EditorUtility.SetDirty(pauseUi);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ApplyWaveEconomyAssetsAndScene] Added & wired ExitGameButton on MainMenuPanel.");
+        }
+
         public static void UpdateDataAssets()
         {
             // 1. EconomyConfig.asset
