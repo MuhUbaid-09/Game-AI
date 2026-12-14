@@ -15,10 +15,12 @@ MonoBehaviour:
   upgradeType: 2
   upgradeId: UPG_MOOD
   title: Senyum Ramah
-  description: Perlambat penurunan timer mood tamu
-  icon: {fileID: 0}
+  description: Perlambat penurunan timer kesabaran tamu
+  icon: {fileID: 21300000, guid: d1ad5fbe11d12b144acc655fc88fd971, type: 3}
   levelBonuses:
-  - 0.12
-  - 0.24
-  - 0.35
-  levelPrices: 50000000a000000004010000
+  - 0.1
+  - 0.2
+  - 0.3
+  - 0.4
+  - 0.5
+  levelPrices: 0a00000016000000260000003c00000058000000

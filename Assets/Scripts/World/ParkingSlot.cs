@@ -10,13 +10,18 @@ namespace ValetNgebut.World
 
         [SerializeField] private bool isBonusSlot;
         [SerializeField] private SpriteRenderer highlightRenderer;
-        [SerializeField] private Color idleColor = new Color(1f, 1f, 1f, 0.25f);
-        [SerializeField] private Color readyColor = new Color(0.25f, 1f, 0.4f, 0.75f);
-        [SerializeField] private Color occupiedColor = new Color(1f, 0.75f, 0.2f, 0.2f);
+        [SerializeField] private Color idleColor = new Color(1f, 1f, 1f, 0f);
+        [SerializeField] private Color readyColor = new Color(0.25f, 1f, 0.4f, 0.55f);
+        [SerializeField] private Color occupiedColor = new Color(1f, 0.75f, 0.2f, 0f);
 
         public bool IsBonusSlot => isBonusSlot;
         public bool IsOccupied => OccupiedCar != null;
         public object OccupiedCar { get; private set; }
+
+        private void Awake()
+        {
+            RefreshVisual(false);
+        }
 
         public void Configure(bool bonus, SpriteRenderer highlight)
         {
@@ -115,9 +120,15 @@ namespace ValetNgebut.World
         {
             if (highlightRenderer == null) return;
             if (IsOccupied)
+            {
                 highlightRenderer.color = occupiedColor;
-            else
-                highlightRenderer.color = readyToSnap ? readyColor : idleColor;
+                highlightRenderer.enabled = false;
+                return;
+            }
+
+            Color target = readyToSnap ? readyColor : idleColor;
+            highlightRenderer.color = target;
+            highlightRenderer.enabled = readyToSnap || target.a > 0.001f;
         }
     }
 }

@@ -21,6 +21,8 @@ namespace ValetNgebut.UI
         [SerializeField] private UnityEngine.UI.Button pauseMenuButton;
         [SerializeField] private UnityEngine.UI.Button retryButton;
         [SerializeField] private UnityEngine.UI.Button playAgainButton;
+        [SerializeField] private UnityEngine.UI.Button gameOverMenuButton;
+        [SerializeField] private UnityEngine.UI.Button victoryMenuButton;
 
         [SerializeField] private GameManager gameManager;
 
@@ -75,6 +77,13 @@ namespace ValetNgebut.UI
             WireButtons();
         }
 
+        public void ConfigureExtraButtons(UnityEngine.UI.Button gameOverMenuBtn, UnityEngine.UI.Button victoryMenuBtn)
+        {
+            gameOverMenuButton = gameOverMenuBtn;
+            victoryMenuButton = victoryMenuBtn;
+            WireButtons();
+        }
+
         private void WireButtons()
         {
             if (startGameButton != null)
@@ -102,6 +111,16 @@ namespace ValetNgebut.UI
                 playAgainButton.onClick.RemoveAllListeners();
                 playAgainButton.onClick.AddListener(() => { GameEvents.RaiseAudioSfx("UIClick"); gameManager?.StartNewGame(); });
             }
+            if (gameOverMenuButton != null)
+            {
+                gameOverMenuButton.onClick.RemoveAllListeners();
+                gameOverMenuButton.onClick.AddListener(() => { GameEvents.RaiseAudioSfx("UIClick"); gameManager?.ReturnToMainMenu(); });
+            }
+            if (victoryMenuButton != null)
+            {
+                victoryMenuButton.onClick.RemoveAllListeners();
+                victoryMenuButton.onClick.AddListener(() => { GameEvents.RaiseAudioSfx("UIClick"); gameManager?.ReturnToMainMenu(); });
+            }
         }
 
         private void HandleGameStateChanged(GameState state)
@@ -116,7 +135,7 @@ namespace ValetNgebut.UI
             {
                 var cfg = gameManager.CurrentShiftConfig;
                 shiftIntroText.text = cfg != null
-                    ? $"SHIFT {cfg.shiftId}\n{cfg.shiftName}\nSIAP KERJA!"
+                    ? $"WAVE {cfg.shiftId}\n{cfg.shiftName}\nSIAP KERJA!"
                     : "SIAP KERJA!";
             }
         }

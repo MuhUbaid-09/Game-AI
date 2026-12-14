@@ -7,7 +7,7 @@ namespace ValetNgebut.Core
 {
     public class GameManager : MonoBehaviour
     {
-        [Header("Shift Progression")]
+        [Header("Wave Progression Presets (Waves 1..N, then Procedural Endless)")]
         [SerializeField] private ShiftConfigSO[] shifts;
         [SerializeField] private float shiftIntroDuration = 2.4f;
 
@@ -18,12 +18,11 @@ namespace ValetNgebut.Core
 
         public GameState CurrentState { get; private set; } = GameState.MainMenu;
         public int CurrentShiftIndex { get; private set; }
-        public ShiftConfigSO CurrentShiftConfig =>
-            shifts != null && CurrentShiftIndex >= 0 && CurrentShiftIndex < shifts.Length
-                ? shifts[CurrentShiftIndex]
-                : null;
+        public int CurrentWaveNumber => CurrentShiftIndex + 1;
+        public ShiftConfigSO CurrentShiftConfig => GetOrCreateWaveConfig(CurrentWaveNumber);
 
         private Coroutine _introCoroutine;
+        private ShiftConfigSO _proceduralWaveConfig;
 
         private void Awake()
         {
@@ -45,6 +44,15 @@ namespace ValetNgebut.Core
             if (shiftManager != null) shiftManager.OnShiftTimeExpired -= HandleShiftTimeExpired;
             GameEvents.OnStarsChanged -= HandleStarsChanged;
             Time.timeScale = 1f;
+        }
+
+        private void OnDestroy()
+        {
+            if (_proceduralWaveConfig != null)
+            {
+                Destroy(_proceduralWaveConfig);
+                _proceduralWaveConfig = null;
+            }
         }
 
         private void Start()
@@ -84,21 +92,11 @@ namespace ValetNgebut.Core
         public void StartNextShift()
         {
             CurrentShiftIndex++;
-            if (shifts == null || CurrentShiftIndex >= shifts.Length)
-            {
-                TriggerVictory();
-                return;
-            }
             BeginShiftIntro(CurrentShiftIndex);
         }
 
         public void OpenUpgradeShop()
         {
-            if (shifts != null && CurrentShiftIndex >= shifts.Length - 1)
-            {
-                TriggerVictory();
-                return;
-            }
             SetState(GameState.UpgradeShop);
         }
 
@@ -136,6 +134,42 @@ namespace ValetNgebut.Core
             SetState(GameState.Victory);
         }
 
+        public ShiftConfigSO GetOrCreateWaveConfig(int waveNumber)
+        {
+            int idx = waveNumber - 1;
+            if (shifts != null && idx >= 0 && idx < shifts.Length && shifts[idx] != null)
+                return shifts[idx];
+
+            if (_proceduralWaveConfig == null)
+                _proceduralWaveConfig = ScriptableObject.CreateInstance<ShiftConfigSO>();
+
+            PopulateProceduralWaveConfig(_proceduralWaveConfig, Mathf.Max(1, waveNumber));
+            return _proceduralWaveConfig;
+        }
+
+        private static void PopulateProceduralWaveConfig(ShiftConfigSO cfg, int waveNumber)
+        {
+            bool isRainy = waveNumber % 3 == 0;
+            cfg.shiftId = waveNumber;
+            cfg.shiftName = isRainy ? $"Wave {waveNumber} — Hujan Deras" : $"Wave {waveNumber} — Jam Sibuk";
+            cfg.totalGuests = 5 + (waveNumber - 1) * 2;
+            cfg.rushHourTriggerRatio = 0.35f;
+            cfg.spawnIntervalMin = Mathf.Max(3.2f, 9.0f - (waveNumber - 1) * 0.65f);
+            cfg.spawnIntervalMax = cfg.spawnIntervalMin + 2.5f;
+            cfg.allowedCarTypes = waveNumber <= 1
+                ? new[] { CarType.CityCar }
+                : new[] { CarType.CityCar, CarType.Sport, CarType.SUV };
+            cfg.vipChance = waveNumber <= 1 ? 0f : Mathf.Clamp(0.05f + (waveNumber - 1) * 0.06f, 0f, 0.50f);
+            cfg.dropOffPatienceSec = Mathf.Max(18f, 30f - (waveNumber - 1) * 1.0f);
+            cfg.pickUpPatienceSec = Mathf.Max(20f, 34f - (waveNumber - 1) * 1.0f);
+            cfg.npcTrafficActive = true;
+            cfg.npcSpawnIntervalMin = Mathf.Max(2.0f, 10.0f - (waveNumber - 1) * 0.85f);
+            cfg.npcSpawnIntervalMax = cfg.npcSpawnIntervalMin + 2.0f;
+            cfg.npcSpeedMin = Mathf.Min(3.4f, 2.0f + (waveNumber - 1) * 0.14f);
+            cfg.npcSpeedMax = cfg.npcSpeedMin + 0.6f;
+            cfg.rainFrictionPenalty = isRainy ? Mathf.Min(0.22f, 0.10f + (waveNumber / 3) * 0.03f) : 0f;
+        }
+
         private void BeginShiftIntro(int index)
         {
             if (_introCoroutine != null) StopCoroutine(_introCoroutine);
@@ -143,7 +177,7 @@ namespace ValetNgebut.Core
             if (economyManager != null)
             {
                 economyManager.Progress.currentShiftIndex = index;
-                economyManager.ResetForNewShift();
+                economyManager.ResetShiftSummaryStats();
             }
             SetState(GameState.ShiftIntro);
             _introCoroutine = StartCoroutine(ShiftIntroRoutine());

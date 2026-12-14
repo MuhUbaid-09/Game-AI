@@ -78,7 +78,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.96, y: 1.6}
+  m_Size: {x: 0.5343319, y: 0.89786065}
   m_EdgeRadius: 0
 --- !u!114 &2866333423103542643
 MonoBehaviour:
@@ -94,9 +94,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: ValetNgebut.World::ValetNgebut.World.ParkingSlot
   isBonusSlot: 0
   highlightRenderer: {fileID: 2545663005574723946}
-  idleColor: {r: 1, g: 1, b: 1, a: 0.25}
-  readyColor: {r: 0.25, g: 1, b: 0.4, a: 0.75}
-  occupiedColor: {r: 1, g: 0.75, b: 0.2, a: 0.2}
+  idleColor: {r: 1, g: 1, b: 1, a: 0}
+  readyColor: {r: 0.25, g: 1, b: 0.4, a: 0.55}
+  occupiedColor: {r: 1, g: 0.75, b: 0.2, a: 0}
 --- !u!1 &8622045399382337074
 GameObject:
   m_ObjectHideFlags: 0
@@ -137,7 +137,7 @@ SpriteRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8622045399382337074}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 0
   m_ReceiveShadows: 0
   m_DynamicOccludee: 1
@@ -179,7 +179,7 @@ SpriteRenderer:
   m_SortingOrder: 6
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: e0b364dd83e1abb4baf5497223b2a05f, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.25}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

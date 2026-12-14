@@ -131,7 +131,7 @@ namespace ValetNgebut.Tests.PlayMode
             Assert.AreEqual(messyPos.x, carGo.transform.position.x, 0.01f, "Parked car must keep its messy X offset without snapping.");
             Assert.AreEqual(messyPos.y, carGo.transform.position.y, 0.01f, "Parked car must keep its messy Y offset without snapping.");
             Assert.Less(Mathf.Abs(Mathf.DeltaAngle(messyRot, carGo.transform.eulerAngles.z)), 0.5f, "Parked car must keep its messy crooked angle without snapping.");
-            Assert.AreEqual(13, _economy.Money, "Bonus slot Drop-Off should award $13.");
+            Assert.AreEqual(2, _economy.Money, "Bonus slot Drop-Off ($1 * 1.5) should award $2.");
 
             // 3. Wait for parked duration -> RequestedPickUp
             yield return new WaitForSeconds(0.25f);
@@ -148,7 +148,7 @@ namespace ValetNgebut.Tests.PlayMode
 
             interact.Interact(_playerInteractor);
             Assert.AreEqual(CarState.Leaving, sm.CurrentState);
-            Assert.GreaterOrEqual(_economy.Money, 53, "Pick-Up at 5 stars should award $40-$48 on top of $13.");
+            Assert.GreaterOrEqual(_economy.Money, 4, "Pick-Up at 5 stars should award $2-$3 on top of $2.");
         }
 
         [UnityTest]
@@ -185,6 +185,7 @@ namespace ValetNgebut.Tests.PlayMode
         [UnityTest]
         public IEnumerator NPCTraffic_BlockedTriggersStarLoss_AndResetsWhenCleared()
         {
+            NPCTrafficController.ResetGlobalStarLossCooldown();
             int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
             var blocker = new GameObject("BlockerPlayerCar");
             blocker.transform.SetParent(_root.transform);
@@ -214,6 +215,40 @@ namespace ValetNgebut.Tests.PlayMode
 
             Assert.AreEqual(NPCState.Cruising, npc.CurrentState);
             Assert.AreEqual(0f, npc.BlockedByPlayerTimer, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator NPCTraffic_ActiveAutopilotGuestCar_WaitsWithoutStarLoss()
+        {
+            NPCTrafficController.ResetGlobalStarLossCooldown();
+            int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
+
+            var guestCar = new GameObject("AutopilotGuestCar");
+            guestCar.transform.SetParent(_root.transform);
+            if (playerCarLayer >= 0) guestCar.layer = playerCarLayer;
+            guestCar.transform.position = new Vector3(0f, -0.5f, 0f);
+            guestCar.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+            guestCar.AddComponent<BoxCollider2D>().size = new Vector2(0.6f, 1.0f);
+            guestCar.AddComponent<CarStateMachine>();
+            var auto = guestCar.AddComponent<CarAutopilot>();
+
+            var target = new GameObject("SlowTarget").transform;
+            target.SetParent(_root.transform);
+            target.position = new Vector3(0f, -0.55f, 0f);
+            auto.FollowPath(null, target, null, 180f);
+
+            var npcGo = new GameObject("PoliteNPC");
+            npcGo.transform.SetParent(_root.transform);
+            npcGo.transform.position = new Vector3(0f, 0.2f, 0f);
+            npcGo.AddComponent<Rigidbody2D>();
+            npcGo.AddComponent<BoxCollider2D>().size = new Vector2(0.6f, 1.0f);
+            var npc = npcGo.AddComponent<NPCTrafficController>();
+            npc.SetAngryThresholdForTest(0.12f);
+            npc.Initialize(Vector2.down, 2.5f, null, _economy);
+
+            yield return new WaitForSeconds(0.25f);
+            Assert.AreEqual(NPCState.Blocked, npc.CurrentState);
+            Assert.AreEqual(5, _economy.Stars, "Active autopilot guest car must not cause unfair Star loss.");
         }
 
         [UnityTest]
@@ -809,6 +844,27 @@ namespace ValetNgebut.Tests.PlayMode
             Assert.IsTrue(col.enabled, "Guest collider must re-enable once stopped.");
             Assert.Greater(Vector2.Distance(guestGo.transform.position, carGo.transform.position), 0.50f,
                 "Guest should stand beside the car again after arriving.");
+        }
+
+        [UnityTest]
+        public IEnumerator ParkingSlot_HighlightOnlyVisibleWhenReadyToPark_HiddenWhenIdleOrOccupied()
+        {
+            var hlGo = new GameObject("Highlight");
+            hlGo.transform.SetParent(_slot.transform);
+            var hlSr = hlGo.AddComponent<SpriteRenderer>();
+            _slot.Configure(false, hlSr);
+            yield return null;
+
+            Assert.IsFalse(hlSr.enabled, "Highlight must be hidden when slot is idle.");
+
+            _slot.SetHighlight(true);
+            Assert.IsTrue(hlSr.enabled, "Highlight must show when a car can park in this slot.");
+
+            _slot.Occupy(new object());
+            Assert.IsFalse(hlSr.enabled, "Highlight must disappear once a car is parked in this slot.");
+
+            _slot.Release();
+            Assert.IsFalse(hlSr.enabled, "Highlight must stay hidden after car leaves until another car is ready.");
         }
     }
 }

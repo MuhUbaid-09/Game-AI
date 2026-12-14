@@ -13,16 +13,20 @@ MonoBehaviour:
   m_Name: ShiftConfig_2
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.ShiftConfigSO
   shiftId: 2
-  shiftName: Shift Siang Ramai
+  shiftName: Siang Ramai
   durationSec: 180
   rushHourRemainingSec: 35
-  spawnIntervalMin: 7
-  spawnIntervalMax: 11
+  totalGuests: 7
+  rushHourTriggerRatio: 0.35
+  spawnIntervalMin: 7.5
+  spawnIntervalMax: 10.5
   allowedCarTypes: 000000000100000002000000
   vipChance: 0.15
-  dropOffPatienceSec: 26
-  pickUpPatienceSec: 30
+  dropOffPatienceSec: 27
+  pickUpPatienceSec: 31
   npcTrafficActive: 1
-  npcSpawnIntervalMin: 5
-  npcSpawnIntervalMax: 8
+  npcSpawnIntervalMin: 7.5
+  npcSpawnIntervalMax: 10.5
+  npcSpeedMin: 2.2
+  npcSpeedMax: 2.8
   rainFrictionPenalty: 0

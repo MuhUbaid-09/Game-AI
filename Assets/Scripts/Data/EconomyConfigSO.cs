@@ -6,22 +6,26 @@ namespace ValetNgebut.Data
     public class EconomyConfigSO : ScriptableObject
     {
         [Header("Drop-Off Tip")]
-        public int baseDropOffNormal = 10;
-        public int baseDropOffVip = 20;
-        public float bonusSlotMultiplier = 1.25f;
+        public int baseDropOffNormal = 1;
+        public int baseDropOffVip = 2;
+        public float bonusSlotMultiplier = 1.5f;
 
         [Header("Pick-Up Tip")]
-        public int basePickUpNormal = 40;
-        public int basePickUpVip = 80;
+        public int basePickUpNormal = 2;
+        public int basePickUpVip = 4;
         public float critMultiplier = 1.5f;
+
+        [Header("Star Repair")]
+        public int starRepairBasePrice = 12;
+        public int starRepairPriceStep = 6;
 
         [Header("Car Damage & Lobby Penalty")]
         public float damagePerHit = 25f;
         public float lobbyFullTimerMultiplier = 1.5f;
 
         [Header("Star Rating Multipliers (Index = 0..5 Stars)")]
-        public float[] starMinMultipliers = { 0f, 0.25f, 0.45f, 0.65f, 0.85f, 1.00f };
-        public float[] starMaxMultipliers = { 0f, 0.45f, 0.65f, 0.85f, 1.00f, 1.20f };
+        public float[] starMinMultipliers = { 0f, 0.50f, 0.65f, 0.80f, 0.90f, 1.00f };
+        public float[] starMaxMultipliers = { 0f, 0.65f, 0.80f, 0.95f, 1.10f, 1.25f };
 
         public void GetStarMultiplierRange(int stars, out float minMult, out float maxMult)
         {

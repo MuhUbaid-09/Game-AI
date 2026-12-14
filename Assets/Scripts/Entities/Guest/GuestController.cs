@@ -13,6 +13,7 @@ namespace ValetNgebut.Entities
         [SerializeField] private Animator animator;
         [SerializeField] private Color normalColor = Color.white;
         [SerializeField] private Color vipColor = Color.white;
+        [SerializeField] private float dropOffSidewalkOffset = 0.72f;
 
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private Vector3 _lastAnimPos;
@@ -107,7 +108,7 @@ namespace ValetNgebut.Entities
                 }
                 else
                 {
-                    Vector3 standPos = _car.transform.position + Vector3.right * 0.60f;
+                    Vector3 standPos = GetDropOffStandPosition();
                     if (_isInsideCar)
                     {
                         _isInsideCar = false;
@@ -156,7 +157,7 @@ namespace ValetNgebut.Entities
                     {
                         transform.position = _isInsideCar
                             ? _car.transform.position
-                            : _car.transform.position + Vector3.right * 0.60f;
+                            : GetDropOffStandPosition();
                         _lastAnimPos = transform.position;
                     }
                     ActiveMode = GuestMode.DropOff;
@@ -261,6 +262,11 @@ namespace ValetNgebut.Entities
             }
 
             Destroy(gameObject);
+        }
+
+        private Vector3 GetDropOffStandPosition()
+        {
+            return _car.transform.position + _car.transform.right * dropOffSidewalkOffset;
         }
 
         private void SetVisualVisible(bool visible)

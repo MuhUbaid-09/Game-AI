@@ -30,6 +30,7 @@ namespace ValetNgebut.Entities
         private float _splineDistance;
         private float _currentSpeed;
         private float _blockedTimer;
+        private bool _brakeOnArrival;
         private bool _isActive;
         private Action _onCompleted;
 
@@ -43,18 +44,18 @@ namespace ValetNgebut.Entities
             _selfCollider = GetComponent<Collider2D>();
         }
 
-        public void FollowPath(WaypointPath path, Transform finalTarget, Action onCompleted, float? finalRotationZ = null)
+        public void FollowPath(WaypointPath path, Transform finalTarget, Action onCompleted, float? finalRotationZ = null, bool brakeOnArrival = false)
         {
-            BeginRoute(finalTarget, finalRotationZ, onCompleted);
+            BeginRoute(finalTarget, finalRotationZ, onCompleted, brakeOnArrival);
             RebuildRoutePoints(path, finalTarget);
         }
 
         /// <summary>
         /// Follows a spline through custom control points (e.g., entry path + curved lobby queue slots).
         /// </summary>
-        public void FollowControlPoints(IReadOnlyList<Vector2> controlPoints, Transform finalTarget, Action onCompleted, float? finalRotationZ = null)
+        public void FollowControlPoints(IReadOnlyList<Vector2> controlPoints, Transform finalTarget, Action onCompleted, float? finalRotationZ = null, bool brakeOnArrival = false)
         {
-            BeginRoute(finalTarget, finalRotationZ, onCompleted);
+            BeginRoute(finalTarget, finalRotationZ, onCompleted, brakeOnArrival);
             BuildCatmullRomRoute(controlPoints);
         }
 
@@ -234,13 +235,14 @@ namespace ValetNgebut.Entities
             RestoreIgnoredCollisions();
         }
 
-        private void BeginRoute(Transform finalTarget, float? finalRotationZ, Action onCompleted)
+        private void BeginRoute(Transform finalTarget, float? finalRotationZ, Action onCompleted, bool brakeOnArrival = false)
         {
             _finalTarget = finalTarget;
             _finalRotationZ = finalRotationZ;
             _onCompleted = onCompleted;
             _splineDistance = 0f;
             _blockedTimer = 0f;
+            _brakeOnArrival = brakeOnArrival || finalTarget != null;
             _isActive = true;
             IsBrakingForObstacle = false;
             IsReversing = false;
@@ -324,8 +326,8 @@ namespace ValetNgebut.Entities
             float cornerFactor = Mathf.Lerp(1.0f, 0.78f, Mathf.Clamp01(Mathf.Abs(angleErrorDeg) / 70f));
             float desiredSpeed = blocked
                 ? 0f
-                : (_finalTarget != null && remainingDist < 0.85f
-                    ? Mathf.Lerp(0.65f, autopilotSpeed, remainingDist / 0.85f)
+                : (_brakeOnArrival && remainingDist < 0.90f
+                    ? Mathf.Lerp(0.55f, autopilotSpeed, remainingDist / 0.90f)
                     : autopilotSpeed * cornerFactor);
 
             float accelRate = blocked ? 14.0f : 6.0f;

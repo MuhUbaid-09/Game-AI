@@ -11,6 +11,10 @@ namespace ValetNgebut.Data
         public float durationSec = 150f;
         public float rushHourRemainingSec = 35f;
 
+        [Header("Wave Quota & Pacing")]
+        public int totalGuests = 5;
+        [Range(0.05f, 0.9f)] public float rushHourTriggerRatio = 0.35f;
+
         [Header("Guest Car Spawning")]
         public float spawnIntervalMin = 10f;
         public float spawnIntervalMax = 14f;
@@ -23,6 +27,8 @@ namespace ValetNgebut.Data
         public bool npcTrafficActive = false;
         public float npcSpawnIntervalMin = 5f;
         public float npcSpawnIntervalMax = 8f;
+        public float npcSpeedMin = 2.0f;
+        public float npcSpeedMax = 2.5f;
 
         [Header("Weather & Friction")]
         [Range(0f, 0.3f)] public float rainFrictionPenalty = 0f;

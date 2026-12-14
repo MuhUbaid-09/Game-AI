@@ -160,23 +160,27 @@ namespace ValetNgebut.Entities
             float rightSpeed = Vector2.Dot(_rb.linearVelocity, rightDir);
 
             bool hasThrottle = Mathf.Abs(throttle) > 0.05f;
+            float speedMult = economyManager != null ? economyManager.Progress.GetCarSpeedMultiplier() : 1f;
+            float maxFwd = carData.maxForwardSpeed * speedMult;
+            float maxRev = carData.maxReverseSpeed * speedMult;
+            float accelRate = carData.acceleration * speedMult;
 
             if (throttle > 0.05f)
             {
-                float accel = forwardSpeed < -0.05f ? carData.brakeDeceleration : carData.acceleration;
-                forwardSpeed = Mathf.MoveTowards(forwardSpeed, carData.maxForwardSpeed * throttle, accel * Time.fixedDeltaTime);
+                float accel = forwardSpeed < -0.05f ? carData.brakeDeceleration : accelRate;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, maxFwd * throttle, accel * Time.fixedDeltaTime);
                 IsBraking = forwardSpeed < -0.05f;
             }
             else if (throttle < -0.05f)
             {
-                float accel = forwardSpeed > 0.05f ? carData.brakeDeceleration : carData.acceleration * 0.7f;
-                forwardSpeed = Mathf.MoveTowards(forwardSpeed, carData.maxReverseSpeed * throttle, accel * Time.fixedDeltaTime);
+                float accel = forwardSpeed > 0.05f ? carData.brakeDeceleration : accelRate * 0.7f;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, maxRev * throttle, accel * Time.fixedDeltaTime);
                 IsBraking = true;
             }
             else
             {
                 IsBraking = handbrake && Mathf.Abs(forwardSpeed) > 0.1f;
-                float coastDecel = handbrake ? carData.brakeDeceleration * 1.25f : carData.acceleration * 0.80f;
+                float coastDecel = handbrake ? carData.brakeDeceleration * 1.25f : accelRate * 0.80f;
                 forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, coastDecel * Time.fixedDeltaTime);
             }
 
@@ -201,8 +205,9 @@ namespace ValetNgebut.Entities
             Vector2 rightVel = transform.right * Vector2.Dot(_rb.linearVelocity, transform.right);
 
             float handlingBonus = economyManager != null ? economyManager.Progress.GetHandlingBonusRatio() : 0f;
+            float effectiveRain = Mathf.Max(0f, rainPenalty - handlingBonus * 0.35f);
             float targetDrift = handbrake ? carData.handbrakeDriftFactor : carData.baseDriftFactor;
-            targetDrift = Mathf.Clamp(targetDrift + rainPenalty - handlingBonus * 0.15f, 0.05f, 0.97f);
+            targetDrift = Mathf.Clamp(targetDrift + effectiveRain - handlingBonus * 0.15f, 0.05f, 0.97f);
 
             float lateralRetention = Mathf.Pow(targetDrift, Time.fixedDeltaTime * 50f);
             _rb.linearVelocity = forwardVel + rightVel * lateralRetention;

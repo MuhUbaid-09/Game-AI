@@ -17,7 +17,7 @@ namespace ValetNgebut.Core
         [SerializeField] private PolygonCollider2D confinerPolygon;
 
         [Header("Zoom Settings")]
-        [SerializeField] private float onFootOrthoSize = 3.4f;
+        [SerializeField] private float onFootOrthoSize = 2.5f;
         [SerializeField] private float drivingOrthoSize = 3.4f;
         [SerializeField] private float zoomLerpSpeed = 5f;
 

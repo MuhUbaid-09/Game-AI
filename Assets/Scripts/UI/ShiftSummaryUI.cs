@@ -12,6 +12,11 @@ namespace ValetNgebut.UI
         [SerializeField] private TextMeshProUGUI statsText;
         [SerializeField] private UnityEngine.UI.Button continueButton;
 
+        [Header("Visual Extras")]
+        [SerializeField] private UnityEngine.UI.Image[] summaryStars;
+        [SerializeField] private Sprite activeStarSprite;
+        [SerializeField] private Sprite emptyStarSprite;
+
         [SerializeField] private GameManager gameManager;
         [SerializeField] private EconomyManager economyManager;
 
@@ -51,6 +56,13 @@ namespace ValetNgebut.UI
             economyManager = eco;
         }
 
+        public void ConfigureVisuals(UnityEngine.UI.Image[] stars, Sprite activeStar, Sprite emptyStar)
+        {
+            summaryStars = stars;
+            activeStarSprite = activeStar;
+            emptyStarSprite = emptyStar;
+        }
+
         private void HandleGameStateChanged(GameState state)
         {
             bool active = state == GameState.ShiftSummary;
@@ -59,16 +71,34 @@ namespace ValetNgebut.UI
 
             ShiftSummaryStats summary = economyManager.GetShiftSummary();
             if (titleText != null)
-                titleText.text = $"Shift {(gameManager != null ? gameManager.CurrentShiftIndex + 1 : 1)} Selesai!";
+                titleText.text = $"Wave {(gameManager != null ? gameManager.CurrentWaveNumber : 1)} Selesai!";
 
             if (statsText != null)
             {
                 statsText.text =
                     $"Mobil Diparkir: {summary.carsParked}  (+${summary.dropOffTips})\n" +
                     $"Mobil Diambil: {summary.carsPickedUp}  (+${summary.pickUpTips})\n" +
-                    $"Total Pendapatan Shift: +${summary.totalShiftEarnings}\n" +
-                    $"Bintang Hilang: {summary.starsLost}   |   Rating Akhir: {summary.finalStars}/5\n" +
+                    $"Total Pendapatan Wave: +${summary.totalShiftEarnings}\n" +
+                    $"Bintang Hilang: {summary.starsLost}   |   Rating Saat Ini: {summary.finalStars}/5\n" +
                     $"Saldo Total: ${economyManager.Money}";
+            }
+
+            if (summaryStars != null)
+            {
+                for (int i = 0; i < summaryStars.Length; i++)
+                {
+                    if (summaryStars[i] == null) continue;
+                    bool starOn = i < summary.finalStars;
+                    if (activeStarSprite != null && emptyStarSprite != null)
+                    {
+                        summaryStars[i].sprite = starOn ? activeStarSprite : emptyStarSprite;
+                        summaryStars[i].color = starOn ? Color.white : new Color(0.85f, 0.85f, 0.9f, 0.75f);
+                    }
+                    else
+                    {
+                        summaryStars[i].color = starOn ? new Color(1f, 0.82f, 0.12f, 1f) : new Color(0.25f, 0.25f, 0.28f, 0.55f);
+                    }
+                }
             }
         }
 

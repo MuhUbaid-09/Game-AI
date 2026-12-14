@@ -8,6 +8,9 @@ namespace ValetNgebut.Entities
     [RequireComponent(typeof(Rigidbody2D))]
     public class NPCTrafficController : MonoBehaviour
     {
+        private const float GlobalStarLossCooldownSec = 3.5f;
+        private static float s_lastGlobalStarLossTime = -999f;
+
         [Header("Traffic Movement (World Units/sec at 100 PPU)")]
         [SerializeField] private float cruiseSpeed = 2.5f;
         [SerializeField] private float rayDistance = 0.85f;
@@ -31,6 +34,11 @@ namespace ValetNgebut.Entities
         public void SetAngryThresholdForTest(float seconds)
         {
             angryBlockThresholdSec = seconds;
+        }
+
+        public static void ResetGlobalStarLossCooldown()
+        {
+            s_lastGlobalStarLossTime = -999f;
         }
 
         private void Awake()
@@ -75,9 +83,13 @@ namespace ValetNgebut.Entities
 
                     if (_blockedByPlayerTimer > angryBlockThresholdSec && !_angryTriggeredForCurrentBlock)
                     {
-                        _angryTriggeredForCurrentBlock = true;
-                        _economy?.DeductStar("Memblokir Jalan Utama!", transform.position);
-                        GameEvents.RaiseNPCAngry(transform.position);
+                        if (Time.time - s_lastGlobalStarLossTime >= GlobalStarLossCooldownSec)
+                        {
+                            s_lastGlobalStarLossTime = Time.time;
+                            _angryTriggeredForCurrentBlock = true;
+                            _economy?.DeductStar("Memblokir Jalan Utama!", transform.position);
+                            GameEvents.RaiseNPCAngry(transform.position);
+                        }
                     }
                 }
             }
@@ -115,8 +127,18 @@ namespace ValetNgebut.Entities
                 if (hitCol == null || hitCol == _selfCollider || hitCol.isTrigger) continue;
 
                 blockedByAny = true;
-                if (hitCol.gameObject.layer == playerCarLayer || hitCol.GetComponentInParent<CarStateMachine>() != null)
+                var carSm = hitCol.GetComponentInParent<CarStateMachine>();
+                if (hitCol.gameObject.layer == playerCarLayer || carSm != null)
                 {
+                    var autopilot = carSm != null
+                        ? carSm.GetComponent<CarAutopilot>()
+                        : hitCol.GetComponentInParent<CarAutopilot>();
+                    if (autopilot != null && autopilot.IsActive)
+                    {
+                        // AI guest car entering or leaving cleanly: stop without penalizing player Stars
+                        continue;
+                    }
+
                     blockedByPlayerCar = true;
                     return;
                 }

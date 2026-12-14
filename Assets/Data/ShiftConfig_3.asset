@@ -13,16 +13,20 @@ MonoBehaviour:
   m_Name: ShiftConfig_3
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.ShiftConfigSO
   shiftId: 3
-  shiftName: Shift Malam VIP Gala
+  shiftName: Malam Hujan & VIP
   durationSec: 180
   rushHourRemainingSec: 35
-  spawnIntervalMin: 5
+  totalGuests: 9
+  rushHourTriggerRatio: 0.35
+  spawnIntervalMin: 6
   spawnIntervalMax: 9
   allowedCarTypes: 000000000100000002000000
-  vipChance: 0.3
+  vipChance: 0.25
   dropOffPatienceSec: 24
   pickUpPatienceSec: 28
   npcTrafficActive: 1
-  npcSpawnIntervalMin: 3.5
-  npcSpawnIntervalMax: 6
-  rainFrictionPenalty: 0.15
+  npcSpawnIntervalMin: 5.5
+  npcSpawnIntervalMax: 8.5
+  npcSpeedMin: 2.4
+  npcSpeedMax: 3
+  rainFrictionPenalty: 0.12

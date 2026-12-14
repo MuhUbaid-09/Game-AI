@@ -15,10 +15,12 @@ MonoBehaviour:
   upgradeType: 3
   upgradeId: UPG_TIP
   title: Pesona Valet
-  description: Peluang dapat Critical Tip (1.5x)
-  icon: {fileID: 0}
+  description: Bonus tip pasti di Drop-Off & Pick-Up + peluang Crit 1.5x
+  icon: {fileID: 21300000, guid: 49d27e38a4582214c82f8ac10eb886b6, type: 3}
   levelBonuses:
-  - 0.15
-  - 0.3
+  - 0.25
   - 0.5
-  levelPrices: 64000000b40000002c010000
+  - 0.75
+  - 1
+  - 1.3
+  levelPrices: 0a0000001600000028000000410000005f000000

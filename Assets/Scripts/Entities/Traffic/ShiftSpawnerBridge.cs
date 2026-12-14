@@ -30,6 +30,8 @@ namespace ValetNgebut.Entities
         [SerializeField] private Transform npcSouthSpawn; // Right lane moving up
 
         private readonly List<CarStateMachine> _overflowQueue = new List<CarStateMachine>();
+        private readonly HashSet<CarStateMachine> _trackedWaveCars = new HashSet<CarStateMachine>();
+        private readonly List<CarStateMachine> _destroyedCache = new List<CarStateMachine>();
         private int _lastNormalColorIndex = -1;
 
         private void Awake()
@@ -108,6 +110,21 @@ namespace ValetNgebut.Entities
 
         private void Update()
         {
+            if (_trackedWaveCars.Count > 0)
+            {
+                _destroyedCache.Clear();
+                foreach (var tracked in _trackedWaveCars)
+                {
+                    if (tracked == null)
+                        _destroyedCache.Add(tracked);
+                }
+                for (int i = 0; i < _destroyedCache.Count; i++)
+                {
+                    _trackedWaveCars.Remove(_destroyedCache[i]);
+                    shiftManager?.NotifyGuestResolved();
+                }
+            }
+
             if (lobbyZone == null) return;
 
             for (int i = _overflowQueue.Count - 1; i >= 0; i--)
@@ -141,11 +158,18 @@ namespace ValetNgebut.Entities
                 Vector2 checkPos = lobbyZone.EntryPath.GetPoint(0);
                 int carLayer = LayerMask.NameToLayer("PlayerCar");
                 if (carLayer >= 0 && Physics2D.OverlapCircle(checkPos, 1.35f, 1 << carLayer) != null)
+                {
+                    shiftManager?.DeferGuestSpawn(1.0f);
                     return;
+                }
             }
 
             // Avoid piling more than one overflow car at the entrance
-            if (!lobbyZone.HasFreeSlot() && _overflowQueue.Count >= 1) return;
+            if (!lobbyZone.HasFreeSlot() && _overflowQueue.Count >= 1)
+            {
+                shiftManager?.DeferGuestSpawn(1.0f);
+                return;
+            }
 
             CarStateMachine prefab = FindCarPrefab(carType);
             if (prefab == null) prefab = carPrefabs[0];
@@ -186,6 +210,9 @@ namespace ValetNgebut.Entities
             var visuals = car.GetComponent<CarVisuals>();
             visuals?.ApplyColor();
 
+            RegisterWaveCar(car);
+            shiftManager?.NotifyGuestSpawned();
+
             if (guestPrefab != null && shiftManager != null && shiftManager.ActiveShift != null)
             {
                 GuestController guest = Instantiate(guestPrefab, spawnPos, Quaternion.identity);
@@ -212,7 +239,7 @@ namespace ValetNgebut.Entities
                 if (autopilot != null)
                 {
                     var overflowCtrl = BuildOverflowSplinePoints(lobbyZone.EntryPath, lobbyZone.OverflowWaitPoint);
-                    autopilot.FollowControlPoints(overflowCtrl, lobbyZone.OverflowWaitPoint, null, 90f);
+                    autopilot.FollowControlPoints(overflowCtrl, lobbyZone.OverflowWaitPoint, null, 90f, brakeOnArrival: true);
                 }
             }
         }
@@ -255,7 +282,7 @@ namespace ValetNgebut.Entities
                     {
                         car.TransitionTo(CarState.WaitingDropOff);
                     }
-                }, targetRot);
+                }, targetRot, brakeOnArrival: true);
             }
             else
             {
@@ -336,7 +363,7 @@ namespace ValetNgebut.Entities
                     {
                         car.TransitionTo(CarState.WaitingDropOff);
                     }
-                }, null);
+                }, null, brakeOnArrival: true);
             }
             else if (car.CurrentState == CarState.WaitingDropOff)
             {
@@ -372,11 +399,40 @@ namespace ValetNgebut.Entities
             Transform spawnPoint = spawnNorth ? npcNorthSpawn : npcSouthSpawn;
             if (spawnPoint == null) return;
 
+            int npcLayer = LayerMask.NameToLayer("NPCCar");
+            int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
+            int overlapMask = 0;
+            if (npcLayer >= 0) overlapMask |= (1 << npcLayer);
+            if (playerCarLayer >= 0) overlapMask |= (1 << playerCarLayer);
+            if (overlapMask != 0 && Physics2D.OverlapCircle(spawnPoint.position, 1.35f, overlapMask) != null)
+                return;
+
             Vector2 dir = spawnNorth ? Vector2.down : Vector2.up;
-            float speed = Random.Range(2.2f, 2.8f);
+            float speedMin = shiftManager != null && shiftManager.ActiveShift != null ? shiftManager.ActiveShift.npcSpeedMin : 2.2f;
+            float speedMax = shiftManager != null && shiftManager.ActiveShift != null ? shiftManager.ActiveShift.npcSpeedMax : 2.8f;
+            float speed = Random.Range(speedMin, Mathf.Max(speedMin, speedMax));
 
             NPCTrafficController npc = Instantiate(npcPrefab, spawnPoint.position, Quaternion.identity);
             npc.Initialize(dir, speed, arenaBounds, economyManager);
+        }
+
+        private void RegisterWaveCar(CarStateMachine car)
+        {
+            if (car == null) return;
+            _trackedWaveCars.Add(car);
+            car.OnStateChanged += (_, next) =>
+            {
+                if (next == CarState.Leaving)
+                    MarkWaveCarResolved(car);
+            };
+        }
+
+        private void MarkWaveCarResolved(CarStateMachine car)
+        {
+            if (car != null && _trackedWaveCars.Remove(car))
+            {
+                shiftManager?.NotifyGuestResolved();
+            }
         }
 
         private void HandleGameStateChanged(GameState state)
@@ -390,6 +446,8 @@ namespace ValetNgebut.Entities
         private void ClearActiveEntities()
         {
             _overflowQueue.Clear();
+            _trackedWaveCars.Clear();
+            NPCTrafficController.ResetGlobalStarLossCooldown();
             lobbyZone?.ResetQueue();
             lobbyZone?.SetOverflowWaiting(false);
             pickUpZone?.ResetQueue();

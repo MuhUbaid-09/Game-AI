@@ -7,8 +7,11 @@ namespace ValetNgebut.Data
     [Serializable]
     public class PlayerProgressData
     {
+        public const int DefaultMaxUpgradeLevel = 5;
+
         public int money;
         public int currentShiftIndex;
+        public int starRepairPurchases;
         private readonly Dictionary<UpgradeType, int> _upgradeLevels = new Dictionary<UpgradeType, int>();
         private readonly Dictionary<UpgradeType, UpgradeDataSO> _upgradeCatalog = new Dictionary<UpgradeType, UpgradeDataSO>();
 
@@ -32,6 +35,7 @@ namespace ValetNgebut.Data
         {
             money = 0;
             currentShiftIndex = 0;
+            starRepairPurchases = 0;
             _upgradeLevels[UpgradeType.Speed] = 0;
             _upgradeLevels[UpgradeType.Handling] = 0;
             _upgradeLevels[UpgradeType.Mood] = 0;
@@ -43,9 +47,17 @@ namespace ValetNgebut.Data
             return _upgradeLevels.TryGetValue(type, out int level) ? level : 0;
         }
 
+        public int GetMaxUpgradeLevel(UpgradeType type)
+        {
+            if (_upgradeCatalog.TryGetValue(type, out var data) && data != null && data.MaxLevel > 0)
+                return data.MaxLevel;
+            return DefaultMaxUpgradeLevel;
+        }
+
         public void SetUpgradeLevel(UpgradeType type, int level)
         {
-            _upgradeLevels[type] = Mathf.Clamp(level, 0, 3);
+            int maxLv = GetMaxUpgradeLevel(type);
+            _upgradeLevels[type] = Mathf.Clamp(level, 0, maxLv);
         }
 
         public float GetBonusRatio(UpgradeType type)
@@ -56,20 +68,21 @@ namespace ValetNgebut.Data
             if (_upgradeCatalog.TryGetValue(type, out var data) && data != null)
                 return data.GetBonusAtLevel(level);
 
-            // Fallback ratios matching GDD Section 7A
             return type switch
             {
-                UpgradeType.Speed => level * 0.15f,
-                UpgradeType.Handling => level * 0.15f,
-                UpgradeType.Mood => level == 3 ? 0.35f : level * 0.12f,
-                UpgradeType.Tip => level == 3 ? 0.50f : level * 0.15f,
+                UpgradeType.Speed => level * 0.12f,
+                UpgradeType.Handling => level * 0.12f,
+                UpgradeType.Mood => level * 0.10f,
+                UpgradeType.Tip => level >= 5 ? 1.30f : level * 0.25f,
                 _ => 0f
             };
         }
 
         public float GetSpeedMultiplier() => 1f + GetBonusRatio(UpgradeType.Speed);
+        public float GetCarSpeedMultiplier() => 1f + GetBonusRatio(UpgradeType.Speed) * 0.5f;
         public float GetHandlingBonusRatio() => GetBonusRatio(UpgradeType.Handling);
         public float GetMoodDrainMultiplier() => Mathf.Max(0.1f, 1f - GetBonusRatio(UpgradeType.Mood));
-        public float GetCritChance() => GetBonusRatio(UpgradeType.Tip);
+        public float GetTipBonusRatio() => GetBonusRatio(UpgradeType.Tip);
+        public float GetCritChance() => GetUpgradeLevel(UpgradeType.Tip) * 0.05f;
     }
 }

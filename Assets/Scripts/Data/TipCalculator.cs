@@ -8,13 +8,14 @@ namespace ValetNgebut.Data
     /// </summary>
     public static class TipCalculator
     {
-        public static int CalculateDropOffTip(EconomyConfigSO cfg, GuestType guestType, bool isBonusSlot)
+        public static int CalculateDropOffTip(EconomyConfigSO cfg, GuestType guestType, bool isBonusSlot, float tipBonusRatio = 0f)
         {
             if (cfg == null) return 0;
 
             float baseTip = guestType == GuestType.VIP ? cfg.baseDropOffVip : cfg.baseDropOffNormal;
             float slotMult = isBonusSlot ? cfg.bonusSlotMultiplier : 1.0f;
-            return (int)Math.Round(baseTip * slotMult, MidpointRounding.AwayFromZero);
+            float upgradeMult = 1f + Mathf.Max(0f, tipBonusRatio);
+            return (int)Math.Round(baseTip * slotMult * upgradeMult, MidpointRounding.AwayFromZero);
         }
 
         public static int CalculatePickUpTip(
@@ -23,7 +24,8 @@ namespace ValetNgebut.Data
             int stars,
             float carHealth,
             bool isCrit,
-            float randomRoll01)
+            float randomRoll01,
+            float tipBonusRatio = 0f)
         {
             if (cfg == null || stars <= 0) return 0;
 
@@ -34,9 +36,10 @@ namespace ValetNgebut.Data
             float baseRoll = Mathf.Lerp(basePickUp * minMult, basePickUp * maxMult, t);
 
             float healthRatio = Mathf.Clamp01(carHealth / 100f);
+            float upgradeMult = 1f + Mathf.Max(0f, tipBonusRatio);
             float critMult = isCrit ? cfg.critMultiplier : 1.0f;
 
-            return (int)Math.Round(baseRoll * healthRatio * critMult, MidpointRounding.AwayFromZero);
+            return (int)Math.Round(baseRoll * healthRatio * upgradeMult * critMult, MidpointRounding.AwayFromZero);
         }
 
         public static float CalculateCollisionDamage(float baseDamage, float handlingReductionRatio)

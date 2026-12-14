@@ -30,17 +30,20 @@ namespace ValetNgebut.Tests.PlayMode
 
             _shiftManager = _root.AddComponent<ShiftManager>();
             _gameManager = _root.AddComponent<GameManager>();
-            _gameManager.SetShiftIntroDurationForTest(0.05f);
+            _gameManager.SetShiftIntroDurationForTest(0.03f);
 
             _shifts = new ShiftConfigSO[3];
             for (int i = 0; i < 3; i++)
             {
                 _shifts[i] = ScriptableObject.CreateInstance<ShiftConfigSO>();
                 _shifts[i].shiftId = i + 1;
-                _shifts[i].shiftName = $"Shift {i + 1}";
-                _shifts[i].durationSec = 0.08f;
-                _shifts[i].rushHourRemainingSec = 0.04f;
-                _shifts[i].rainFrictionPenalty = i == 2 ? 0.15f : 0f;
+                _shifts[i].shiftName = $"Wave {i + 1}";
+                _shifts[i].totalGuests = 2;
+                _shifts[i].rushHourTriggerRatio = 0.5f;
+                _shifts[i].spawnIntervalMin = 0.05f;
+                _shifts[i].spawnIntervalMax = 0.05f;
+                _shifts[i].npcTrafficActive = true;
+                _shifts[i].rainFrictionPenalty = i == 2 ? 0.12f : 0f;
             }
 
             _gameManager.Configure(_shifts, _economy, _shiftManager, _input);
@@ -66,39 +69,73 @@ namespace ValetNgebut.Tests.PlayMode
             Assert.AreEqual(target, _gameManager.CurrentState);
         }
 
+        private void ResolveWholeWave(int guestCount)
+        {
+            for (int i = 0; i < guestCount; i++)
+                _shiftManager.NotifyGuestSpawned();
+            Assert.AreEqual(GameState.ShiftActive, _gameManager.CurrentState, "Wave must stay active until spawned guests are resolved.");
+            for (int i = 0; i < guestCount; i++)
+                _shiftManager.NotifyGuestResolved();
+        }
+
         [UnityTest]
-        public IEnumerator Shift1To3ToVictory_AndZeroStarsToGameOver()
+        public IEnumerator EndlessWaves_QuotaCompletion_StarCarryOver_AndZeroStarsToGameOver()
         {
             yield return null; // Allow Start() -> MainMenu
             Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
 
-            // Shift 1
+            // Wave 1
             _gameManager.StartNewGame();
-            Assert.AreEqual(GameState.ShiftIntro, _gameManager.CurrentState);
+            yield return WaitUntilState(GameState.ShiftActive);
+            Assert.AreEqual(1, _gameManager.CurrentWaveNumber);
+
+            // Lose 1 Star and earn enough money for Star Repair ($12)
+            _economy.DeductStar("Wave 1 Mistake", Vector3.zero);
+            for (int i = 0; i < 6; i++)
+                _economy.AwardPickUpTip(GuestType.Normal, 100f, Vector3.zero, 0f, false); // +$12
+            Assert.AreEqual(4, _economy.Stars);
+
+            ResolveWholeWave(2);
             yield return WaitUntilState(GameState.ShiftSummary);
 
             _gameManager.OpenUpgradeShop();
             Assert.AreEqual(GameState.UpgradeShop, _gameManager.CurrentState);
 
-            // Shift 2
-            _gameManager.StartNextShift();
-            yield return WaitUntilState(GameState.ShiftSummary);
+            // Buy Star Repair back to 5 Stars
+            Assert.IsTrue(_economy.TryPurchaseStarRepair());
+            Assert.AreEqual(5, _economy.Stars);
 
-            // Shift 3 (rainFrictionPenalty = 0.15f)
+            // Wave 2 (verify Stars carry over if lost)
             _gameManager.StartNextShift();
             yield return WaitUntilState(GameState.ShiftActive);
-            Assert.AreEqual(0.15f, _shiftManager.ActiveShift.rainFrictionPenalty, 0.001f);
-
+            Assert.AreEqual(2, _gameManager.CurrentWaveNumber);
+            _economy.DeductStar("Wave 2 Mistake", Vector3.zero);
+            ResolveWholeWave(2);
             yield return WaitUntilState(GameState.ShiftSummary);
 
-            // Completing Shift 3 summary leads to Victory
             _gameManager.OpenUpgradeShop();
-            Assert.AreEqual(GameState.Victory, _gameManager.CurrentState);
+            Assert.AreEqual(GameState.UpgradeShop, _gameManager.CurrentState);
 
-            // Restart and lose all 5 stars -> GameOver
-            _gameManager.StartNewGame();
+            // Wave 3 (rainFrictionPenalty = 0.12f, Stars still 4 from Wave 2)
+            _gameManager.StartNextShift();
             yield return WaitUntilState(GameState.ShiftActive);
-            for (int i = 0; i < 5; i++)
+            Assert.AreEqual(4, _economy.Stars, "Stars must carry over into Wave 3.");
+            Assert.AreEqual(0.12f, _shiftManager.ActiveShift.rainFrictionPenalty, 0.001f);
+            ResolveWholeWave(2);
+            yield return WaitUntilState(GameState.ShiftSummary);
+
+            // Completing Wave 3 opens Shop and proceeds to procedural Wave 4 (no Victory cutoff)
+            _gameManager.OpenUpgradeShop();
+            Assert.AreEqual(GameState.UpgradeShop, _gameManager.CurrentState);
+
+            _gameManager.StartNextShift();
+            yield return WaitUntilState(GameState.ShiftActive);
+            Assert.AreEqual(4, _gameManager.CurrentWaveNumber);
+            Assert.IsTrue(_shiftManager.ActiveShift.npcTrafficActive);
+            Assert.AreEqual(11, _shiftManager.TotalGuestsInWave); // 5 + (4-1)*2
+
+            // Lose remaining 4 stars -> GameOver
+            for (int i = 0; i < 4; i++)
                 _economy.DeductStar("TestFail", Vector3.zero);
 
             Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState);

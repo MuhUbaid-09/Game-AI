@@ -9,6 +9,7 @@ namespace ValetNgebut.Core
         public static event Action<GameState> OnGameStateChanged;
         public static event Action<ShiftConfigSO> OnShiftStarted;
         public static event Action<float, float> OnShiftTimerUpdated;
+        public static event Action<int, int, int> OnWaveProgressUpdated;
         public static event Action OnRushHourStarted;
 
         public static event Action<int, int> OnMoneyChanged;
@@ -32,6 +33,7 @@ namespace ValetNgebut.Core
             OnGameStateChanged = null;
             OnShiftStarted = null;
             OnShiftTimerUpdated = null;
+            OnWaveProgressUpdated = null;
             OnRushHourStarted = null;
             OnMoneyChanged = null;
             OnStarsChanged = null;
@@ -50,6 +52,7 @@ namespace ValetNgebut.Core
         public static void RaiseGameStateChanged(GameState state) => OnGameStateChanged?.Invoke(state);
         public static void RaiseShiftStarted(ShiftConfigSO cfg) => OnShiftStarted?.Invoke(cfg);
         public static void RaiseShiftTimerUpdated(float remaining, float total) => OnShiftTimerUpdated?.Invoke(remaining, total);
+        public static void RaiseWaveProgressUpdated(int resolved, int total, int active) => OnWaveProgressUpdated?.Invoke(resolved, total, active);
         public static void RaiseRushHourStarted() => OnRushHourStarted?.Invoke();
 
         public static void RaiseMoneyChanged(int newMoney, int delta) => OnMoneyChanged?.Invoke(newMoney, delta);

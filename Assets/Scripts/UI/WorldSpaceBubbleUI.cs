@@ -15,6 +15,11 @@ namespace ValetNgebut.UI
         [SerializeField] private GameObject vipBadge;
         [SerializeField] private GameObject overflowWarningBadge;
 
+        [Header("Icon Sprites")]
+        [SerializeField] private UnityEngine.UI.Image modeIconImage;
+        [SerializeField] private Sprite dropOffIcon;
+        [SerializeField] private Sprite pickUpIcon;
+
         [Header("Timer Colors")]
         [SerializeField] private Color greenColor = new Color(0.25f, 0.88f, 0.35f);
         [SerializeField] private Color yellowColor = new Color(0.98f, 0.80f, 0.15f);
@@ -62,22 +67,43 @@ namespace ValetNgebut.UI
             overflowWarningBadge = overflow;
         }
 
+        public void ConfigureIcons(UnityEngine.UI.Image modeIcon, Sprite dropOffSprite, Sprite pickUpSprite)
+        {
+            modeIconImage = modeIcon;
+            dropOffIcon = dropOffSprite;
+            pickUpIcon = pickUpSprite;
+        }
+
         private void HandleWaitingStateChanged(GuestMode mode, bool active)
         {
             if (bubbleRoot != null) bubbleRoot.SetActive(active);
             if (!active || guest == null) return;
 
+            bool useIcon = modeIconImage != null && (mode == GuestMode.DropOff ? dropOffIcon != null : pickUpIcon != null);
+            if (modeIconImage != null)
+            {
+                modeIconImage.gameObject.SetActive(useIcon);
+                if (useIcon)
+                {
+                    modeIconImage.sprite = mode == GuestMode.DropOff ? dropOffIcon : pickUpIcon;
+                    modeIconImage.color = mode == GuestMode.DropOff ? Color.white : guest.CarColor;
+                }
+            }
+
             if (modeLabelText != null)
+            {
+                modeLabelText.gameObject.SetActive(!useIcon);
                 modeLabelText.text = mode == GuestMode.DropOff ? "KEY" : "CAR";
+            }
 
             if (iconBackgroundImage != null)
             {
-                Color bgCol = mode == GuestMode.DropOff
-                    ? new Color(1f, 0.85f, 0.2f)
-                    : guest.CarColor;
+                Color bgCol = useIcon
+                    ? (mode == GuestMode.DropOff ? new Color(0.15f, 0.20f, 0.28f, 1f) : new Color(0.95f, 0.92f, 0.85f, 1f))
+                    : (mode == GuestMode.DropOff ? new Color(1f, 0.85f, 0.2f) : guest.CarColor);
                 iconBackgroundImage.color = bgCol;
 
-                if (modeLabelText != null)
+                if (modeLabelText != null && !useIcon)
                 {
                     float lum = 0.299f * bgCol.r + 0.587f * bgCol.g + 0.114f * bgCol.b;
                     modeLabelText.color = lum > 0.52f ? Color.black : Color.white;

@@ -40,20 +40,27 @@ namespace ValetNgebut.Core
         {
             Progress.ResetProgress();
             Progress.SetCatalog(upgradeCatalog);
-            ResetForNewShift();
+            Stars = 5;
+            ResetShiftSummaryStats();
+            GameEvents.RaiseStarsChanged(Stars, 0);
             GameEvents.RaiseMoneyChanged(Progress.money, 0);
         }
 
         public void ResetForNewShift()
         {
             Stars = 5;
-            _currentShiftStats = new ShiftSummaryStats { finalStars = Stars };
+            ResetShiftSummaryStats();
             GameEvents.RaiseStarsChanged(Stars, 0);
+        }
+
+        public void ResetShiftSummaryStats()
+        {
+            _currentShiftStats = new ShiftSummaryStats { finalStars = Stars };
         }
 
         public int AwardDropOffTip(GuestType guestType, bool isBonusSlot, Vector3 worldPos)
         {
-            int tip = TipCalculator.CalculateDropOffTip(economyConfig, guestType, isBonusSlot);
+            int tip = TipCalculator.CalculateDropOffTip(economyConfig, guestType, isBonusSlot, Progress.GetTipBonusRatio());
             AddMoney(tip);
             _currentShiftStats.dropOffTips += tip;
             _currentShiftStats.carsParked++;
@@ -70,7 +77,14 @@ namespace ValetNgebut.Core
             bool isCrit = overrideCrit ?? (UnityEngine.Random.value < critChance);
             float roll = overrideRoll01 ?? UnityEngine.Random.value;
 
-            int tip = TipCalculator.CalculatePickUpTip(economyConfig, guestType, Stars, carHealth, isCrit, roll);
+            int tip = TipCalculator.CalculatePickUpTip(
+                economyConfig,
+                guestType,
+                Stars,
+                carHealth,
+                isCrit,
+                roll,
+                Progress.GetTipBonusRatio());
             AddMoney(tip);
             _currentShiftStats.pickUpTips += tip;
             _currentShiftStats.carsPickedUp++;
@@ -108,6 +122,34 @@ namespace ValetNgebut.Core
             Progress.money -= price;
             Progress.SetUpgradeLevel(upgrade.upgradeType, currentLv + 1);
             GameEvents.RaiseMoneyChanged(Progress.money, -price);
+            GameEvents.RaiseAudioSfx("UpgradeBuy");
+            return true;
+        }
+
+        public int GetNextStarRepairPrice()
+        {
+            int basePrice = economyConfig != null ? economyConfig.starRepairBasePrice : 12;
+            int step = economyConfig != null ? economyConfig.starRepairPriceStep : 6;
+            return basePrice + Progress.starRepairPurchases * step;
+        }
+
+        public bool CanPurchaseStarRepair()
+        {
+            return Stars < 5 && Progress.money >= GetNextStarRepairPrice();
+        }
+
+        public bool TryPurchaseStarRepair()
+        {
+            if (!CanPurchaseStarRepair()) return false;
+
+            int price = GetNextStarRepairPrice();
+            Progress.money -= price;
+            Progress.starRepairPurchases++;
+            Stars = Mathf.Min(5, Stars + 1);
+            _currentShiftStats.finalStars = Stars;
+
+            GameEvents.RaiseMoneyChanged(Progress.money, -price);
+            GameEvents.RaiseStarsChanged(Stars, 1);
             GameEvents.RaiseAudioSfx("UpgradeBuy");
             return true;
         }

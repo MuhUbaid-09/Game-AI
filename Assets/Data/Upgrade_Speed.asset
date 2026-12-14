@@ -14,11 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.UpgradeDataSO
   upgradeType: 0
   upgradeId: UPG_SPEED
-  title: Sepatu Lari
-  description: Tambah kecepatan lari & sprint valet
-  icon: {fileID: 0}
+  title: Sepatu & Turbo Valet
+  description: Tambah kecepatan lari valet (+12%/lv) & akselerasi mobil (+6%/lv)
+  icon: {fileID: 21300000, guid: 05e866bbb013a8345a370c431ca47c50, type: 3}
   levelBonuses:
-  - 0.15
-  - 0.3
-  - 0.45
-  levelPrices: 3c00000078000000c8000000
+  - 0.12
+  - 0.24
+  - 0.36
+  - 0.48
+  - 0.6
+  levelPrices: 080000001200000020000000340000004e000000

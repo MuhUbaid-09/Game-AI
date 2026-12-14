@@ -12,6 +12,11 @@ namespace ValetNgebut.UI
         [SerializeField] private UpgradeCardUI[] cards;
         [SerializeField] private UnityEngine.UI.Button nextShiftButton;
 
+        [Header("Star Repair")]
+        [SerializeField] private UnityEngine.UI.Button starRepairButton;
+        [SerializeField] private TextMeshProUGUI starRepairPriceText;
+        [SerializeField] private TextMeshProUGUI starRepairStatusText;
+
         [SerializeField] private GameManager gameManager;
         [SerializeField] private EconomyManager economyManager;
 
@@ -21,18 +26,22 @@ namespace ValetNgebut.UI
             if (economyManager == null) economyManager = FindFirstObjectByType<EconomyManager>();
             if (nextShiftButton != null)
                 nextShiftButton.onClick.AddListener(HandleNextShiftClicked);
+            if (starRepairButton != null)
+                starRepairButton.onClick.AddListener(HandleStarRepairClicked);
         }
 
         private void OnEnable()
         {
             GameEvents.OnGameStateChanged += HandleGameStateChanged;
             GameEvents.OnMoneyChanged += HandleMoneyChanged;
+            GameEvents.OnStarsChanged += HandleStarsChanged;
         }
 
         private void OnDisable()
         {
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
             GameEvents.OnMoneyChanged -= HandleMoneyChanged;
+            GameEvents.OnStarsChanged -= HandleStarsChanged;
         }
 
         private void Start()
@@ -53,6 +62,15 @@ namespace ValetNgebut.UI
             economyManager = eco;
         }
 
+        public void ConfigureStarRepair(UnityEngine.UI.Button repairBtn, TextMeshProUGUI priceLabel, TextMeshProUGUI statusLabel)
+        {
+            if (starRepairButton != null) starRepairButton.onClick.RemoveListener(HandleStarRepairClicked);
+            starRepairButton = repairBtn;
+            starRepairPriceText = priceLabel;
+            starRepairStatusText = statusLabel;
+            if (starRepairButton != null) starRepairButton.onClick.AddListener(HandleStarRepairClicked);
+        }
+
         private void HandleGameStateChanged(GameState state)
         {
             bool active = state == GameState.UpgradeShop;
@@ -66,12 +84,31 @@ namespace ValetNgebut.UI
                 RefreshUI();
         }
 
+        private void HandleStarsChanged(int stars, int delta)
+        {
+            if (panelRoot != null && panelRoot.activeSelf)
+                RefreshUI();
+        }
+
         private void RefreshUI()
         {
             if (economyManager == null) return;
 
             if (balanceText != null)
                 balanceText.text = $"Saldo: ${economyManager.Money}";
+
+            if (starRepairStatusText != null)
+                starRepairStatusText.text = $"Bintang: {economyManager.Stars}/5";
+
+            if (starRepairPriceText != null)
+            {
+                starRepairPriceText.text = economyManager.Stars >= 5
+                    ? "Bintang Penuh"
+                    : $"+1 Bintang (${economyManager.GetNextStarRepairPrice()})";
+            }
+
+            if (starRepairButton != null)
+                starRepairButton.interactable = economyManager.CanPurchaseStarRepair();
 
             var catalog = economyManager.UpgradeCatalog;
             if (cards == null || catalog == null) return;
@@ -95,6 +132,14 @@ namespace ValetNgebut.UI
         private void OnBuyUpgrade(UpgradeDataSO data)
         {
             if (economyManager != null && economyManager.TryPurchaseUpgrade(data))
+            {
+                RefreshUI();
+            }
+        }
+
+        private void HandleStarRepairClicked()
+        {
+            if (economyManager != null && economyManager.TryPurchaseStarRepair())
             {
                 RefreshUI();
             }
