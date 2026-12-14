@@ -21,6 +21,7 @@ namespace ValetNgebut.Entities
         private Vector2 _knockbackVelocity;
 
         public Vector2 CurrentVelocity => _rb != null ? _rb.linearVelocity : Vector2.zero;
+        public Vector2 DesiredMoveInput => (_controlEnabled && inputReader != null) ? inputReader.MoveInput : Vector2.zero;
         public bool IsSprinting { get; private set; }
         public bool ControlEnabled => _controlEnabled;
 
@@ -29,6 +30,7 @@ namespace ValetNgebut.Entities
             _rb = GetComponent<Rigidbody2D>();
             _rb.gravityScale = 0f;
             _rb.freezeRotation = true;
+            _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }
 

@@ -91,7 +91,7 @@ namespace ValetNgebut.Tests.PlayMode
             _carGo.transform.position = Vector3.zero;
             _carGo.transform.rotation = Quaternion.Euler(0f, 0f, -90f); // Facing right
             _physics.SetDriverInputEnabled(true);
-            _input.SetSyntheticMove(new Vector2(0f, 1f));
+            _input.SetSyntheticMove(new Vector2(0f, 1f)); // W = throttle forward
 
             for (int i = 0; i < 40; i++)
                 yield return new WaitForFixedUpdate();
@@ -131,6 +131,122 @@ namespace ValetNgebut.Tests.PlayMode
             yield return new WaitForSeconds(0.55f);
             Assert.IsTrue(_damage.ApplyCollisionHit(wallLayer));
             Assert.AreEqual(50f, _damage.CurrentHealth, 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator CarRelativeDriving_HasRealMomentumAndNoSpinInPlace()
+        {
+            // 1. Zero turn rate when stationary or creeping below MinSteerSpeed (0.40 u/s)
+            Assert.AreEqual(0f, _physics.ComputeEffectiveTurnRate(0f, false), 0.001f);
+            Assert.AreEqual(0f, _physics.ComputeEffectiveTurnRate(0.35f, false), 0.001f);
+
+            // At top speed, turn rate per unit speed (1 / radius) is smaller than at moderate maneuvering speed (understeer momentum)
+            float moderateRatePerSpeed = _physics.ComputeEffectiveTurnRate(2.0f, false) / 2.0f;
+            float highSpeedRatePerSpeed = _physics.ComputeEffectiveTurnRate(_carData.maxForwardSpeed, false) / _carData.maxForwardSpeed;
+            Assert.Greater(moderateRatePerSpeed, highSpeedRatePerSpeed,
+                "High speed must widen turning radius (less rotation per unit distance).");
+
+            // 2. Steering A/D while stationary OR slow-creeping without W must NOT turn in place
+            _bridgeGo.SetActive(false);
+            _carGo.transform.position = Vector3.zero;
+            _carGo.transform.rotation = Quaternion.identity;
+            _physics.SetDriverInputEnabled(true);
+            _rb.linearVelocity = new Vector2(0f, 0.5f); // Slow roll without pressing W
+            _input.SetSyntheticMove(new Vector2(1f, 0f)); // Steer only, no gas
+
+            for (int i = 0; i < 10; i++)
+                yield return new WaitForFixedUpdate();
+
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(0f, _carGo.transform.eulerAngles.z)), 0.5f,
+                "Car must not steer when coasting slowly without pressing forward/reverse.");
+
+            // 3. Holding W + D accelerates forward and curves gently (realistic radius, not spinning 180 in 0.5s)
+            _rb.linearVelocity = Vector2.zero;
+            _input.SetSyntheticMove(new Vector2(1f, 1f));
+            for (int i = 0; i < 30; i++)
+                yield return new WaitForFixedUpdate();
+
+            float angleDelta = Mathf.DeltaAngle(0f, _carGo.transform.eulerAngles.z);
+            Assert.Greater(_carGo.transform.position.x, 0.15f);
+            Assert.Less(angleDelta, -10f);
+            Assert.Greater(angleDelta, -115f, "Turn must stay proportional to distance rolled, not an instant stationary spin.");
+
+            // 4. Releasing input carries rolling momentum briefly then coasts to a stop
+            _input.SetSyntheticMove(Vector2.zero);
+            yield return new WaitForFixedUpdate();
+            Assert.Greater(_rb.linearVelocity.magnitude, 1.0f);
+
+            for (int i = 0; i < 80; i++)
+                yield return new WaitForFixedUpdate();
+
+            Assert.Less(_rb.linearVelocity.magnitude, 0.25f);
+        }
+
+        [UnityTest]
+        public IEnumerator NormalTurning_WithWAndA_DoesNotTriggerDriftOrSkid()
+        {
+            _bridgeGo.SetActive(false);
+            _carGo.transform.position = Vector3.zero;
+            _carGo.transform.rotation = Quaternion.identity;
+            _physics.SetDriverInputEnabled(true);
+
+            // Hold W + A normally without handbrake
+            _input.SetSyntheticMove(new Vector2(-1f, 1f));
+            for (int i = 0; i < 35; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(_physics.IsDrifting, "Normal W+A turning without handbrake must NOT drift.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RigidbodyInterpolation_IsEnabledOnPlayerAndCar()
+        {
+            yield return null;
+            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, _rb.interpolation);
+            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, _playerGo.GetComponent<Rigidbody2D>().interpolation);
+        }
+
+        [UnityTest]
+        public IEnumerator EnteringCar_DisablesPlayerCollider_AndDoesNotTriggerShake()
+        {
+            int playerLayer = LayerMask.NameToLayer("Player");
+            var driverGo = new GameObject("Driver");
+            if (playerLayer >= 0) driverGo.layer = playerLayer;
+            var pCol = driverGo.AddComponent<CircleCollider2D>();
+            pCol.radius = 0.14f;
+            var pRb = driverGo.AddComponent<Rigidbody2D>();
+            driverGo.AddComponent<PlayerMovement>().Configure(_input, null);
+            var interactor = driverGo.AddComponent<PlayerInteractor>();
+            interactor.Configure(_input);
+
+            int shakeCount = 0;
+            System.Action<float, float> onShake = (_, _) => shakeCount++;
+            GameEvents.OnCameraShakeRequested += onShake;
+
+            try
+            {
+                _carGo.transform.position = Vector3.zero;
+                driverGo.transform.position = new Vector3(0.45f, 0f, 0f);
+                var sm = _carGo.GetComponent<CarStateMachine>();
+                sm.TransitionTo(CarState.WaitingDropOff);
+                _physics.SetKinematicParked(true);
+
+                _interaction.Interact(interactor);
+
+                for (int i = 0; i < 10; i++)
+                    yield return new WaitForFixedUpdate();
+
+                Assert.IsFalse(pCol.enabled, "Player solid collider must be disabled while driving inside car.");
+                Assert.IsFalse(pRb.simulated, "Player Rigidbody2D simulation must pause while inside car.");
+                Assert.AreEqual(0, shakeCount, "Entering a car must never cause a spurious camera shake.");
+                Assert.Less(_rb.linearVelocity.magnitude, 0.05f, "Stationary car must not jerk/launch when player mounts.");
+            }
+            finally
+            {
+                GameEvents.OnCameraShakeRequested -= onShake;
+                Object.Destroy(driverGo);
+            }
         }
     }
 }

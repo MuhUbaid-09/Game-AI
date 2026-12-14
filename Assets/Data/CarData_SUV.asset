@@ -14,16 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.CarDataSO
   carType: 2
   displayName: SUV / Van VIP
-  widthPx: 76
-  heightPx: 140
-  colliderSizeWorld: {x: 0.7, y: 1.32}
-  maxForwardSpeed: 4.9
-  maxReverseSpeed: 2.4
-  acceleration: 7.2
-  brakeDeceleration: 10
-  turnSpeedDeg: 175
-  baseDriftFactor: 0.72
-  handbrakeDriftFactor: 0.92
+  carSprite: {fileID: 21300000, guid: 169e1d7d676c20d41b1960bcaf379315, type: 3}
+  widthPx: 58
+  heightPx: 124
+  colliderSizeWorld: {x: 0.54, y: 1.18}
+  maxForwardSpeed: 5
+  maxReverseSpeed: 2.3
+  acceleration: 8
+  brakeDeceleration: 11
+  turnSpeedDeg: 145
+  baseDriftFactor: 0.16
+  handbrakeDriftFactor: 0.91
   colorPalette:
   - {r: 0.92, g: 0.28, b: 0.25, a: 1}
   - {r: 0.22, g: 0.56, b: 0.92, a: 1}

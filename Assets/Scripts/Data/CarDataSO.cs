@@ -9,6 +9,9 @@ namespace ValetNgebut.Data
         public CarType carType = CarType.CityCar;
         public string displayName = "City Car";
 
+        [Header("Visuals")]
+        public Sprite carSprite;
+
         [Header("Dimensions (Pixels at 100 PPU)")]
         public float widthPx = 64f;
         public float heightPx = 110f;
@@ -20,8 +23,8 @@ namespace ValetNgebut.Data
         public float acceleration = 8.5f;
         public float brakeDeceleration = 11.0f;
         public float turnSpeedDeg = 210f;
-        [Range(0.5f, 0.99f)] public float baseDriftFactor = 0.75f;
-        [Range(0.5f, 0.99f)] public float handbrakeDriftFactor = 0.95f;
+        [Range(0.05f, 0.95f)] public float baseDriftFactor = 0.20f;
+        [Range(0.50f, 0.99f)] public float handbrakeDriftFactor = 0.94f;
 
         [Header("Visual Palette")]
         public Color[] colorPalette = new Color[]

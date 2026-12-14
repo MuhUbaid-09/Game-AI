@@ -40,6 +40,12 @@ namespace ValetNgebut.UI
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
         }
 
+        private void Start()
+        {
+            if (gameManager != null)
+                HandleGameStateChanged(gameManager.CurrentState);
+        }
+
         public void Configure(
             GameObject mainMenu,
             GameObject intro,

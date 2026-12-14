@@ -1,34 +1,44 @@
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace ValetNgebut.Core
 {
     /// <summary>
-    /// Top-down player-centered camera follow with velocity look-ahead, shake, and arena clamping.
+    /// Controls the Cinemachine 3.1.8 virtual camera: switches tracking target between Player and driven Car,
+    /// smoothly adapts orthographic zoom, confines view to arena bounds, and triggers collision impulses.
     /// </summary>
-    [RequireComponent(typeof(Camera))]
     public class CameraFollowController : MonoBehaviour
     {
-        [Header("Follow Settings")]
-        [SerializeField] private float targetOrthoSize = 3.2f;
-        [SerializeField] private float smoothTime = 0.14f;
-        [SerializeField] private float lookAheadFactor = 0.22f;
-        [SerializeField] private float maxLookAheadDistance = 1.1f;
+        [Header("Cinemachine References")]
+        [SerializeField] private CinemachineCamera cinemachineCamera;
+        [SerializeField] private CinemachinePositionComposer positionComposer;
+        [SerializeField] private CinemachineConfiner2D confiner2D;
+        [SerializeField] private CinemachineImpulseSource impulseSource;
+        [SerializeField] private PolygonCollider2D confinerPolygon;
 
-        [Header("Arena Bounds (100 PPU for 1920x1080)")]
-        [SerializeField] private Rect arenaBounds = new Rect(-9.6f, -5.4f, 19.2f, 10.8f);
+        [Header("Zoom Settings")]
+        [SerializeField] private float onFootOrthoSize = 3.4f;
+        [SerializeField] private float drivingOrthoSize = 3.4f;
+        [SerializeField] private float zoomLerpSpeed = 5f;
 
-        private Camera _cam;
-        private Transform _target;
-        private Rigidbody2D _targetBody;
-        private Vector3 _velocity;
-        private float _shakeTimer;
-        private float _shakeIntensity;
+        private float _desiredOrthoSize;
+        private float _lastConfinerOrtho;
 
         private void Awake()
         {
-            _cam = GetComponent<Camera>();
-            _cam.orthographic = true;
-            _cam.orthographicSize = targetOrthoSize;
+            if (cinemachineCamera == null) cinemachineCamera = GetComponent<CinemachineCamera>();
+            if (positionComposer == null) positionComposer = GetComponent<CinemachinePositionComposer>();
+            if (confiner2D == null) confiner2D = GetComponent<CinemachineConfiner2D>();
+            if (impulseSource == null) impulseSource = GetComponent<CinemachineImpulseSource>();
+
+            _desiredOrthoSize = onFootOrthoSize;
+            _lastConfinerOrtho = onFootOrthoSize;
+            if (cinemachineCamera != null)
+            {
+                var lens = cinemachineCamera.Lens;
+                lens.OrthographicSize = onFootOrthoSize;
+                cinemachineCamera.Lens = lens;
+            }
         }
 
         private void OnEnable()
@@ -43,63 +53,80 @@ namespace ValetNgebut.Core
             GameEvents.OnCameraShakeRequested -= TriggerShake;
         }
 
+        public void Configure(
+            CinemachineCamera vcam,
+            CinemachinePositionComposer composer,
+            CinemachineConfiner2D confiner,
+            CinemachineImpulseSource impulse,
+            PolygonCollider2D boundsPolygon)
+        {
+            cinemachineCamera = vcam;
+            positionComposer = composer;
+            confiner2D = confiner;
+            impulseSource = impulse;
+            confinerPolygon = boundsPolygon;
+        }
+
         public void SetTarget(Transform target, Rigidbody2D body = null)
         {
-            _target = target;
-            _targetBody = body;
+            if (cinemachineCamera == null) return;
+
+            var camTarget = cinemachineCamera.Target;
+            camTarget.TrackingTarget = target;
+            cinemachineCamera.Target = camTarget;
+
+            int carLayer = LayerMask.NameToLayer("PlayerCar");
+            bool isDriving = target != null && carLayer >= 0 && target.gameObject.layer == carLayer;
+            _desiredOrthoSize = isDriving ? drivingOrthoSize : onFootOrthoSize;
         }
 
         public void SetBounds(Rect bounds)
         {
-            arenaBounds = bounds;
+            if (confinerPolygon == null) return;
+
+            confinerPolygon.points = new[]
+            {
+                new Vector2(bounds.xMin, bounds.yMin),
+                new Vector2(bounds.xMax, bounds.yMin),
+                new Vector2(bounds.xMax, bounds.yMax),
+                new Vector2(bounds.xMin, bounds.yMax)
+            };
+
+            if (confiner2D != null)
+            {
+                confiner2D.BoundingShape2D = confinerPolygon;
+                confiner2D.InvalidateBoundingShapeCache();
+            }
         }
 
         public void TriggerShake(float intensity, float duration)
         {
-            _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
-            _shakeTimer = Mathf.Max(_shakeTimer, duration);
+            if (impulseSource != null)
+            {
+                impulseSource.GenerateImpulseWithForce(Mathf.Max(0.05f, intensity));
+            }
         }
 
         private void LateUpdate()
         {
-            if (_target == null) return;
+            if (cinemachineCamera == null) return;
 
-            Vector2 lookAhead = Vector2.zero;
-            if (_targetBody != null)
+            float current = cinemachineCamera.Lens.OrthographicSize;
+            if (!Mathf.Approximately(current, _desiredOrthoSize))
             {
-                lookAhead = Vector2.ClampMagnitude(_targetBody.linearVelocity * lookAheadFactor, maxLookAheadDistance);
+                float next = Mathf.Lerp(current, _desiredOrthoSize, Time.unscaledDeltaTime * zoomLerpSpeed);
+                if (Mathf.Abs(next - _desiredOrthoSize) < 0.005f) next = _desiredOrthoSize;
+
+                var lens = cinemachineCamera.Lens;
+                lens.OrthographicSize = next;
+                cinemachineCamera.Lens = lens;
+
+                if (confiner2D != null)
+                {
+                    _lastConfinerOrtho = next;
+                    confiner2D.InvalidateLensCache();
+                }
             }
-
-            Vector3 desired = new Vector3(_target.position.x + lookAhead.x, _target.position.y + lookAhead.y, transform.position.z);
-            Vector3 smoothed = Vector3.SmoothDamp(transform.position, desired, ref _velocity, smoothTime, Mathf.Infinity, Time.unscaledDeltaTime);
-
-            smoothed = ClampToArena(smoothed);
-
-            if (_shakeTimer > 0f)
-            {
-                _shakeTimer -= Time.unscaledDeltaTime;
-                Vector2 offset = Random.insideUnitCircle * _shakeIntensity;
-                smoothed.x += offset.x;
-                smoothed.y += offset.y;
-                if (_shakeTimer <= 0f) _shakeIntensity = 0f;
-            }
-
-            transform.position = smoothed;
-        }
-
-        private Vector3 ClampToArena(Vector3 pos)
-        {
-            float halfHeight = _cam.orthographicSize;
-            float halfWidth = halfHeight * _cam.aspect;
-
-            float minX = arenaBounds.xMin + halfWidth;
-            float maxX = arenaBounds.xMax - halfWidth;
-            float minY = arenaBounds.yMin + halfHeight;
-            float maxY = arenaBounds.yMax - halfHeight;
-
-            pos.x = minX <= maxX ? Mathf.Clamp(pos.x, minX, maxX) : arenaBounds.center.x;
-            pos.y = minY <= maxY ? Mathf.Clamp(pos.y, minY, maxY) : arenaBounds.center.y;
-            return pos;
         }
     }
 }

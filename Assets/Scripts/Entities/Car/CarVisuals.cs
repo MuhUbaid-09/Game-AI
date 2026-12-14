@@ -47,7 +47,11 @@ namespace ValetNgebut.Entities
         public void ApplyColor()
         {
             if (bodyRenderer != null && _state != null)
+            {
+                if (_state.CarData != null && _state.CarData.carSprite != null)
+                    bodyRenderer.sprite = _state.CarData.carSprite;
                 bodyRenderer.color = _state.CarColor;
+            }
         }
 
         private void Update()
@@ -60,6 +64,11 @@ namespace ValetNgebut.Entities
                 {
                     _blinkTimer += Time.deltaTime * 4f;
                     hazardLightsObj.SetActive(Mathf.FloorToInt(_blinkTimer) % 2 == 0);
+                }
+                else if (_physics != null && _physics.IsBraking &&
+                         (_state.CurrentState == CarState.DrivenToPark || _state.CurrentState == CarState.DrivenToPickUp))
+                {
+                    hazardLightsObj.SetActive(true);
                 }
                 else
                 {

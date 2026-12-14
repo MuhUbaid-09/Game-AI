@@ -3,7 +3,8 @@
     "rootNamespace": "ValetNgebut.Core",
     "references": [
         "ValetNgebut.Data",
-        "ValetNgebut.Input"
+        "ValetNgebut.Input",
+        "Unity.Cinemachine"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -7,4 +7,5 @@
   <Project Path="ValetNgebut.World.csproj" />
   <Project Path="ValetNgebut.Tests.EditMode.csproj" />
   <Project Path="ValetNgebut.UI.csproj" />
+  <Project Path="ValetNgebut.Editor.csproj" />
 </Solution>

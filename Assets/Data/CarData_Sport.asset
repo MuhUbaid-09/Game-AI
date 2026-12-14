@@ -14,16 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.CarDataSO
   carType: 1
   displayName: Mobil Sport
-  widthPx: 68
-  heightPx: 125
-  colliderSizeWorld: {x: 0.62, y: 1.18}
+  carSprite: {fileID: 21300000, guid: f3a42939f72e62741a0cc9bae9c82721, type: 3}
+  widthPx: 54
+  heightPx: 116
+  colliderSizeWorld: {x: 0.52, y: 1.1}
   maxForwardSpeed: 6.8
-  maxReverseSpeed: 3
-  acceleration: 11
-  brakeDeceleration: 12.5
-  turnSpeedDeg: 240
-  baseDriftFactor: 0.9
-  handbrakeDriftFactor: 0.96
+  maxReverseSpeed: 2.8
+  acceleration: 11.5
+  brakeDeceleration: 13.5
+  turnSpeedDeg: 195
+  baseDriftFactor: 0.28
+  handbrakeDriftFactor: 0.95
   colorPalette:
   - {r: 0.92, g: 0.28, b: 0.25, a: 1}
   - {r: 0.22, g: 0.56, b: 0.92, a: 1}

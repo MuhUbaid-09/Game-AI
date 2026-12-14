@@ -30,6 +30,7 @@ namespace ValetNgebut.Entities
         [SerializeField] private Transform npcSouthSpawn; // Right lane moving up
 
         private readonly List<CarStateMachine> _overflowQueue = new List<CarStateMachine>();
+        private int _lastNormalColorIndex = -1;
 
         private void Awake()
         {
@@ -48,6 +49,10 @@ namespace ValetNgebut.Entities
                 shiftManager.OnSpawnGuestCarRequested += HandleSpawnGuestCar;
                 shiftManager.OnSpawnNPCTrafficRequested += HandleSpawnNPC;
             }
+            if (lobbyZone != null)
+            {
+                lobbyZone.OnCarPromotedInQueue += HandleCarPromotedInQueue;
+            }
             GameEvents.OnGameStateChanged += HandleGameStateChanged;
         }
 
@@ -57,6 +62,10 @@ namespace ValetNgebut.Entities
             {
                 shiftManager.OnSpawnGuestCarRequested -= HandleSpawnGuestCar;
                 shiftManager.OnSpawnNPCTrafficRequested -= HandleSpawnNPC;
+            }
+            if (lobbyZone != null)
+            {
+                lobbyZone.OnCarPromotedInQueue -= HandleCarPromotedInQueue;
             }
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
         }
@@ -74,6 +83,11 @@ namespace ValetNgebut.Entities
             Transform northSpawn,
             Transform southSpawn)
         {
+            if (lobbyZone != null)
+            {
+                lobbyZone.OnCarPromotedInQueue -= HandleCarPromotedInQueue;
+            }
+
             shiftManager = shift;
             economyManager = eco;
             inputReader = input;
@@ -85,6 +99,11 @@ namespace ValetNgebut.Entities
             npcPrefab = npc;
             npcNorthSpawn = northSpawn;
             npcSouthSpawn = southSpawn;
+
+            if (isActiveAndEnabled && lobbyZone != null)
+            {
+                lobbyZone.OnCarPromotedInQueue += HandleCarPromotedInQueue;
+            }
         }
 
         private void Update()
@@ -116,6 +135,15 @@ namespace ValetNgebut.Entities
         {
             if (lobbyZone == null || carPrefabs == null || carPrefabs.Length == 0) return;
 
+            // Avoid spawning stacked cars if spawn area is still occupied
+            if (lobbyZone.EntryPath != null && lobbyZone.EntryPath.Count > 0)
+            {
+                Vector2 checkPos = lobbyZone.EntryPath.GetPoint(0);
+                int carLayer = LayerMask.NameToLayer("PlayerCar");
+                if (carLayer >= 0 && Physics2D.OverlapCircle(checkPos, 1.35f, 1 << carLayer) != null)
+                    return;
+            }
+
             // Avoid piling more than one overflow car at the entrance
             if (!lobbyZone.HasFreeSlot() && _overflowQueue.Count >= 1) return;
 
@@ -126,7 +154,18 @@ namespace ValetNgebut.Entities
                 ? (Vector3)lobbyZone.EntryPath.GetPoint(0)
                 : lobbyZone.transform.position;
 
-            CarStateMachine car = Instantiate(prefab, spawnPos, Quaternion.identity);
+            Quaternion spawnRot = Quaternion.identity;
+            if (lobbyZone.EntryPath != null && lobbyZone.EntryPath.Count >= 2)
+            {
+                Vector2 dir = lobbyZone.EntryPath.GetPoint(1) - lobbyZone.EntryPath.GetPoint(0);
+                if (dir.sqrMagnitude > 0.001f)
+                {
+                    float angleZ = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;
+                    spawnRot = Quaternion.Euler(0f, 0f, angleZ);
+                }
+            }
+
+            CarStateMachine car = Instantiate(prefab, spawnPos, spawnRot);
             CarDataSO data = car.GetComponent<CarPhysics2D>()?.CarData;
             Color color = PickCarColor(data, guestType);
 
@@ -170,26 +209,159 @@ namespace ValetNgebut.Entities
                 GameEvents.RaiseAudioSfx("NPCHonk");
 
                 var autopilot = car.GetComponent<CarAutopilot>();
-                autopilot?.FollowPath(null, lobbyZone.OverflowWaitPoint, null);
+                if (autopilot != null)
+                {
+                    var overflowCtrl = BuildOverflowSplinePoints(lobbyZone.EntryPath, lobbyZone.OverflowWaitPoint);
+                    autopilot.FollowControlPoints(overflowCtrl, lobbyZone.OverflowWaitPoint, null, 90f);
+                }
             }
+        }
+
+        private static List<Vector2> BuildOverflowSplinePoints(WaypointPath entryPath, Transform overflowWait)
+        {
+            var pts = new List<Vector2>();
+            Vector2 waitPos = overflowWait != null ? (Vector2)overflowWait.position : new Vector2(-3.50f, 3.30f);
+            if (entryPath != null)
+            {
+                for (int i = 0; i < entryPath.Count; i++)
+                {
+                    Vector2 p = entryPath.GetPoint(i);
+                    pts.Add(p);
+                    if (p.x <= waitPos.x + 0.5f && p.y <= 3.55f)
+                        break;
+                }
+            }
+            if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], waitPos) > 0.15f)
+                pts.Add(waitPos);
+            return pts;
         }
 
         private void SendCarToLobbySlot(CarStateMachine car)
         {
-            int slotIdx = lobbyZone.ReserveDropOffSlot(out Transform slotTransform);
+            int slotIdx = lobbyZone.ReserveDropOffSlot(car, out Transform slotTransform);
             car.ReservedLobbySlotIndex = slotIdx;
 
             var autopilot = car.GetComponent<CarAutopilot>();
             if (autopilot != null)
             {
-                autopilot.FollowPath(lobbyZone.EntryPath, slotTransform, () =>
+                var control = BuildLobbySplinePoints(lobbyZone.EntryPath, slotIdx);
+                // Follow exact spline tangent (unless entryPath was not provided)
+                float? targetRot = (lobbyZone.EntryPath != null && lobbyZone.EntryPath.Count >= 2)
+                    ? (float?)null
+                    : (slotTransform != null ? slotTransform.eulerAngles.z : 180f);
+                autopilot.FollowControlPoints(control, null, () =>
                 {
-                    car.TransitionTo(CarState.WaitingDropOff);
-                });
+                    if (car != null && car.CurrentState == CarState.IncomingLobby)
+                    {
+                        car.TransitionTo(CarState.WaitingDropOff);
+                    }
+                }, targetRot);
             }
             else
             {
                 car.TransitionTo(CarState.WaitingDropOff);
+            }
+        }
+
+        private List<Vector2> BuildLobbySplinePoints(WaypointPath entryPath, int targetSlotIdx)
+        {
+            var pts = new List<Vector2>();
+            Transform targetSlot = lobbyZone.GetDropOffSlot(targetSlotIdx);
+            Vector2 targetPos = targetSlot != null ? (Vector2)targetSlot.position : Vector2.zero;
+
+            if (entryPath != null && entryPath.Count > 0)
+            {
+                // Find the closest waypoint on entryPath to targetSlot so cars always follow the user's edited spline
+                int stopIdx = entryPath.Count - 1;
+                if (targetSlot != null)
+                {
+                    float bestDistSq = float.MaxValue;
+                    for (int i = 0; i < entryPath.Count; i++)
+                    {
+                        float dSq = ((Vector2)entryPath.GetPoint(i) - targetPos).sqrMagnitude;
+                        if (dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            stopIdx = i;
+                        }
+                    }
+                }
+
+                for (int i = 0; i <= stopIdx; i++)
+                    pts.Add(entryPath.GetPoint(i));
+
+                // Only append targetSlot if it is intentionally placed well beyond the end of entryPath
+                if (targetSlot != null && stopIdx == entryPath.Count - 1 &&
+                    Vector2.Distance(pts[pts.Count - 1], targetPos) > 0.85f)
+                {
+                    pts.Add(targetPos);
+                }
+            }
+            else if (targetSlot != null)
+            {
+                pts.Add(targetPos);
+            }
+
+            return pts;
+        }
+
+        private void HandleCarPromotedInQueue(object carObj, int newSlotIndex, Transform newTarget)
+        {
+            if (!(carObj is CarStateMachine car) || car == null || newTarget == null) return;
+            car.ReservedLobbySlotIndex = newSlotIndex;
+
+            var autopilot = car.GetComponent<CarAutopilot>();
+            if (autopilot == null) return;
+
+            var entryPath = lobbyZone.EntryPath;
+            if (car.CurrentState == CarState.IncomingLobby && autopilot.IsActive)
+            {
+                var updated = BuildLobbySplinePoints(entryPath, newSlotIndex);
+                var remaining = new List<Vector2> { car.transform.position };
+                int closest = 0;
+                float bestSq = float.MaxValue;
+                for (int i = 0; i < updated.Count; i++)
+                {
+                    float dSq = ((Vector2)car.transform.position - updated[i]).sqrMagnitude;
+                    if (dSq < bestSq) { bestSq = dSq; closest = i; }
+                }
+                for (int i = closest + 1; i < updated.Count; i++)
+                    remaining.Add(updated[i]);
+                if (Vector2.Distance(remaining[remaining.Count - 1], newTarget.position) > 0.15f)
+                    remaining.Add(newTarget.position);
+
+                autopilot.FollowControlPoints(remaining, newTarget, () =>
+                {
+                    if (car != null && car.CurrentState == CarState.IncomingLobby)
+                    {
+                        car.TransitionTo(CarState.WaitingDropOff);
+                    }
+                }, null);
+            }
+            else if (car.CurrentState == CarState.WaitingDropOff)
+            {
+                var stepPts = new List<Vector2> { car.transform.position };
+                if (entryPath != null && entryPath.Count > 0)
+                {
+                    int startIdx = 0;
+                    int endIdx = entryPath.Count - 1;
+                    float bestStartSq = float.MaxValue;
+                    float bestEndSq = float.MaxValue;
+                    for (int i = 0; i < entryPath.Count; i++)
+                    {
+                        Vector2 p = entryPath.GetPoint(i);
+                        float ds = ((Vector2)car.transform.position - p).sqrMagnitude;
+                        if (ds < bestStartSq) { bestStartSq = ds; startIdx = i; }
+                        float de = ((Vector2)newTarget.position - p).sqrMagnitude;
+                        if (de < bestEndSq) { bestEndSq = de; endIdx = i; }
+                    }
+                    for (int i = startIdx + 1; i <= endIdx; i++)
+                        stepPts.Add(entryPath.GetPoint(i));
+                }
+                if (stepPts.Count < 2 || Vector2.Distance(stepPts[stepPts.Count - 1], newTarget.position) > 0.15f)
+                    stepPts.Add(newTarget.position);
+
+                autopilot.FollowControlPoints(stepPts, newTarget, null, null);
             }
         }
 
@@ -218,7 +390,12 @@ namespace ValetNgebut.Entities
         private void ClearActiveEntities()
         {
             _overflowQueue.Clear();
+            lobbyZone?.ResetQueue();
             lobbyZone?.SetOverflowWaiting(false);
+            pickUpZone?.ResetQueue();
+
+            var player = FindFirstObjectByType<PlayerInteractor>();
+            player?.ForceResetToSpawn();
 
             foreach (var car in FindObjectsByType<CarStateMachine>(FindObjectsSortMode.None))
             {
@@ -248,13 +425,20 @@ namespace ValetNgebut.Entities
             return null;
         }
 
-        private static Color PickCarColor(CarDataSO data, GuestType guestType)
+        private Color PickCarColor(CarDataSO data, GuestType guestType)
         {
             if (guestType == GuestType.VIP)
                 return new Color(0.98f, 0.82f, 0.22f);
 
             if (data != null && data.colorPalette != null && data.colorPalette.Length > 0)
-                return data.colorPalette[Random.Range(0, data.colorPalette.Length)];
+            {
+                int len = data.colorPalette.Length;
+                int idx = Random.Range(0, len);
+                if (len > 1 && idx == _lastNormalColorIndex)
+                    idx = (idx + 1 + Random.Range(0, len - 1)) % len;
+                _lastNormalColorIndex = idx;
+                return data.colorPalette[idx];
+            }
 
             return Color.white;
         }

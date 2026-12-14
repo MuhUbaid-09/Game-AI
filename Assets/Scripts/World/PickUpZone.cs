@@ -52,6 +52,14 @@ namespace ValetNgebut.World
             _queueOccupied[index] = false;
         }
 
+        public void ResetQueue()
+        {
+            EnsureAllocated();
+            for (int i = 0; i < _queueOccupied.Length; i++)
+                _queueOccupied[i] = false;
+            _carsInHandoverZone.Clear();
+        }
+
         public bool IsCarInHandoverZone(Collider2D carBodyCollider)
         {
             if (carBodyCollider == null) return false;

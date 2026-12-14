@@ -71,9 +71,18 @@ namespace ValetNgebut.UI
                 modeLabelText.text = mode == GuestMode.DropOff ? "KEY" : "CAR";
 
             if (iconBackgroundImage != null)
-                iconBackgroundImage.color = mode == GuestMode.DropOff
+            {
+                Color bgCol = mode == GuestMode.DropOff
                     ? new Color(1f, 0.85f, 0.2f)
                     : guest.CarColor;
+                iconBackgroundImage.color = bgCol;
+
+                if (modeLabelText != null)
+                {
+                    float lum = 0.299f * bgCol.r + 0.587f * bgCol.g + 0.114f * bgCol.b;
+                    modeLabelText.color = lum > 0.52f ? Color.black : Color.white;
+                }
+            }
 
             if (vipBadge != null)
                 vipBadge.SetActive(guest.GuestType == GuestType.VIP);

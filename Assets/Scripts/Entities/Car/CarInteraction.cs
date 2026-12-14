@@ -79,7 +79,7 @@ namespace ValetNgebut.Entities
             {
                 CarState.WaitingDropOff => "[E] Ambil Kunci",
                 CarState.RequestedPickUp => "[E] Masuk Mobil",
-                CarState.DrivenToPark => FindBestSnapSlot(out _) != null ? "[E] Parkir (Snap!)" : "[E] Keluar",
+                CarState.DrivenToPark => FindBestParkSlot() != null ? "[E] Parkir Mobil" : "[E] Keluar",
                 CarState.DrivenToPickUp => IsInPickUpHandover() ? "[E] Serahkan Mobil" : "[E] Keluar",
                 _ => "[E]"
             };
@@ -102,9 +102,10 @@ namespace ValetNgebut.Entities
             var s = _state.CurrentState;
             if (s == CarState.WaitingDropOff)
             {
+                _autopilot?.StopAutopilot();
                 if (_state.LobbyZone != null && _state.ReservedLobbySlotIndex >= 0)
                 {
-                    _state.LobbyZone.ReleaseDropOffSlot(_state.ReservedLobbySlotIndex);
+                    _state.LobbyZone.BeginDepartFromSlot(_state.ReservedLobbySlotIndex, transform);
                     _state.ReservedLobbySlotIndex = -1;
                 }
                 GameEvents.RaiseAudioSfx("KeyPickup");
@@ -120,35 +121,30 @@ namespace ValetNgebut.Entities
                 _state.TransitionTo(CarState.DrivenToPickUp);
             }
 
+            interactor.EnterVehicle(seatAnchor != null ? seatAnchor : transform, this, _rb);
             _physics.SetKinematicParked(false);
             _physics.SetDriverInputEnabled(true);
-            interactor.EnterVehicle(seatAnchor != null ? seatAnchor : transform, this, _rb);
         }
 
         private void HandleExitCar(PlayerInteractor interactor)
         {
             if (_physics.CurrentSpeed >= MaxExitSpeed) return;
 
-            Vector2 exitPos = exitOffsetAnchor != null
-                ? (Vector2)exitOffsetAnchor.position
-                : (Vector2)transform.position + Vector2.left * 0.65f;
+            Vector2 exitPos = FindSafeExitPosition();
 
             if (_state.CurrentState == CarState.DrivenToPark)
             {
-                ParkingSlot slot = FindBestSnapSlot(out float targetRotZ);
+                ParkingSlot slot = FindBestParkSlot();
                 if (slot != null)
                 {
                     ClearSlotHighlight();
                     _physics.SetDriverInputEnabled(false);
+                    _physics.SetKinematicParked(true);
                     interactor.ExitVehicle(exitPos);
                     slot.Occupy(_state);
                     _state.AssignedSlot = slot;
-
-                    _physics.StartAutoSnap(slot.transform.position, targetRotZ, 0.15f, () =>
-                    {
-                        _state.TransitionTo(CarState.Parked);
-                        _economy?.AwardDropOffTip(_state.GuestType, slot.IsBonusSlot, slot.transform.position);
-                    });
+                    _state.TransitionTo(CarState.Parked);
+                    _economy?.AwardDropOffTip(_state.GuestType, slot.IsBonusSlot, slot.transform.position);
                     return;
                 }
             }
@@ -169,13 +165,70 @@ namespace ValetNgebut.Entities
 
                 if (_autopilot != null && _state.PickUpZone != null && _state.PickUpZone.ExitPath != null)
                 {
-                    _autopilot.FollowPath(_state.PickUpZone.ExitPath, null, () => Destroy(gameObject));
+                    _autopilot.FollowExitSmart(_state.PickUpZone.ExitPath, () => Destroy(gameObject));
                 }
                 return;
             }
 
             _physics.SetDriverInputEnabled(false);
+            _physics.SetKinematicParked(true);
             interactor.ExitVehicle(exitPos);
+
+            if (_state.CurrentState == CarState.AbandonedLocked)
+            {
+                _state.TransitionTo(CarState.Leaving);
+                if (_autopilot != null)
+                {
+                    if (_state.transform.position.x > 1.5f)
+                        _autopilot.FollowParkingLotExit(() => Destroy(gameObject));
+                    else if (_state.PickUpZone != null && _state.PickUpZone.ExitPath != null)
+                        _autopilot.FollowExitSmart(_state.PickUpZone.ExitPath, () => Destroy(gameObject));
+                    else
+                        Destroy(gameObject);
+                }
+                else
+                {
+                    Destroy(gameObject);
+                }
+            }
+        }
+
+        private Vector2 FindSafeExitPosition()
+        {
+            Vector2 preferred = exitOffsetAnchor != null
+                ? (Vector2)exitOffsetAnchor.position
+                : (Vector2)transform.position - (Vector2)transform.right * 0.74f;
+
+            Vector2[] candidates =
+            {
+                preferred,
+                (Vector2)transform.position - (Vector2)transform.right * 0.74f,
+                (Vector2)transform.position + (Vector2)transform.right * 0.74f,
+                (Vector2)transform.position - (Vector2)transform.up * 0.95f,
+                (Vector2)transform.position + (Vector2)transform.up * 0.95f
+            };
+
+            int wallLayer = LayerMask.NameToLayer("WallPillar");
+            int npcLayer = LayerMask.NameToLayer("NPCCar");
+            int playerCarLayer = LayerMask.NameToLayer("PlayerCar");
+            int guestLayer = LayerMask.NameToLayer("Guest");
+            int mask = 0;
+            if (wallLayer >= 0) mask |= (1 << wallLayer);
+            if (npcLayer >= 0) mask |= (1 << npcLayer);
+            if (playerCarLayer >= 0) mask |= (1 << playerCarLayer);
+            if (guestLayer >= 0) mask |= (1 << guestLayer);
+
+            if (mask != 0)
+            {
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    var hit = Physics2D.OverlapCircle(candidates[i], 0.16f, mask);
+                    if (hit == null || hit == bodyCollider)
+                        return candidates[i];
+                }
+            }
+
+            return preferred;
         }
 
         private bool IsInPickUpHandover()
@@ -183,9 +236,8 @@ namespace ValetNgebut.Entities
             return _state.PickUpZone != null && _state.PickUpZone.IsCarInHandoverZone(bodyCollider);
         }
 
-        private ParkingSlot FindBestSnapSlot(out float bestRotZ)
+        private ParkingSlot FindBestParkSlot()
         {
-            bestRotZ = 0f;
             ParkingSlot best = null;
             float bestDist = float.MaxValue;
 
@@ -198,14 +250,13 @@ namespace ValetNgebut.Entities
                     continue;
                 }
 
-                if (slot.CanAutoSnap(transform.position, transform.eulerAngles.z, _physics.CurrentSpeed, out float snapRot))
+                if (slot.CanParkHere(transform.position, transform.eulerAngles.z, _physics.CurrentSpeed))
                 {
                     float d = Vector2.Distance(transform.position, slot.transform.position);
                     if (d < bestDist)
                     {
                         bestDist = d;
                         best = slot;
-                        bestRotZ = snapRot;
                     }
                 }
             }
@@ -221,7 +272,7 @@ namespace ValetNgebut.Entities
                 return;
             }
 
-            ParkingSlot ready = FindBestSnapSlot(out _);
+            ParkingSlot ready = FindBestParkSlot();
             if (_highlightedSlot != ready)
             {
                 if (_highlightedSlot != null) _highlightedSlot.SetHighlight(false);

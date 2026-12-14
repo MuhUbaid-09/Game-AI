@@ -75,6 +75,25 @@ namespace ValetNgebut.World
                 out targetSnapRotZ);
         }
 
+        /// <summary>
+        /// Checks whether a stopped car is parked inside this slot (allows natural messy angles/offsets without snapping).
+        /// </summary>
+        public bool CanParkHere(Vector2 carPos, float carRotZ, float carSpeed)
+        {
+            if (IsOccupied) return false;
+
+            return EvaluateSnapCriteria(
+                transform.position,
+                transform.eulerAngles.z,
+                carPos,
+                carRotZ,
+                carSpeed,
+                out _,
+                maxDistance: 0.42f,
+                maxAngleDeg: 45f,
+                maxSpeed: 0.50f);
+        }
+
         public void Occupy(object car)
         {
             OccupiedCar = car;

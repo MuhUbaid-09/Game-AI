@@ -10,6 +10,11 @@ namespace ValetNgebut.Entities
     [RequireComponent(typeof(Rigidbody2D))]
     public class CarPhysics2D : MonoBehaviour
     {
+        private const float MinSteerSpeed = 0.35f;          // Must genuinely be rolling (> 35 px/s) to steer
+        private const float MinTurningRadius = 0.85f;       // Nimble ~0.85 u turning radius for parking aisles
+        private const float HighSpeedUndersteerStart = 3.0f;
+        private const float HighSpeedMinTurnFactor = 0.78f;
+
         [SerializeField] private CarDataSO carData;
         [SerializeField] private GameInputReader inputReader;
         [SerializeField] private EconomyManager economyManager;
@@ -21,14 +26,17 @@ namespace ValetNgebut.Entities
 
         public float CurrentSpeed => _rb != null ? _rb.linearVelocity.magnitude : 0f;
         public bool IsDrifting { get; private set; }
+        public bool IsBraking { get; private set; }
         public CarDataSO CarData => carData;
 
         private void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
             _rb.gravityScale = 0f;
-            _rb.linearDamping = 1.6f;
-            _rb.angularDamping = 4f;
+            _rb.mass = 30f; // Heavy car mass so a running Player (mass = 1) can never fling a car
+            _rb.linearDamping = 0.45f;
+            _rb.angularDamping = 8f;
+            _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }
 
@@ -57,6 +65,7 @@ namespace ValetNgebut.Entities
             if (!enabled && !_isAutoSnapping && _rb != null)
             {
                 IsDrifting = false;
+                IsBraking = false;
             }
         }
 
@@ -73,11 +82,40 @@ namespace ValetNgebut.Entities
             return StartCoroutine(AutoSnapCoroutine(targetPos, targetRotZ, duration, onComplete));
         }
 
+        /// <summary>
+        /// Ackermann-style turn rate (deg/s): strictly proportional to distance rolled (omega = v / R_min),
+        /// zero when stopped or creeping below MinSteerSpeed, and softened by understeer at high speed.
+        /// </summary>
+        public float ComputeEffectiveTurnRate(float forwardSpeed, bool handbrake)
+        {
+            if (carData == null) return 0f;
+
+            float absForward = Mathf.Abs(forwardSpeed);
+            if (absForward <= MinSteerSpeed) return 0f;
+
+            float handlingBonus = economyManager != null ? economyManager.Progress.GetHandlingBonusRatio() : 0f;
+            float effectiveRadius = MinTurningRadius / (1f + handlingBonus * 0.25f);
+            if (handbrake) effectiveRadius *= 0.80f;
+
+            // Physical Ackermann angular velocity: deg/s = (v / R) * Rad2Deg
+            float ackermannDegPerSec = (absForward / effectiveRadius) * Mathf.Rad2Deg;
+
+            // High-speed understeer: wider turning radius when driving fast
+            float understeer = Mathf.Lerp(
+                1.0f,
+                HighSpeedMinTurnFactor,
+                Mathf.InverseLerp(HighSpeedUndersteerStart, carData.maxForwardSpeed, absForward));
+
+            float maxSteerCap = carData.turnSpeedDeg * (1f + handlingBonus * 0.35f) * (handbrake ? 1.25f : 1.0f);
+            return Mathf.Min(ackermannDegPerSec * understeer, maxSteerCap * understeer);
+        }
+
         private IEnumerator AutoSnapCoroutine(Vector2 targetPos, float targetRotZ, float duration, Action onComplete)
         {
             _isAutoSnapping = true;
             _driverInputEnabled = false;
             IsDrifting = false;
+            IsBraking = false;
             SetKinematicParked(true);
 
             Vector2 startPos = _rb.position;
@@ -104,46 +142,53 @@ namespace ValetNgebut.Entities
             if (_rb == null || carData == null || _isAutoSnapping) return;
             if (!_driverInputEnabled || inputReader == null)
             {
+                IsBraking = false;
                 ApplyVelocityDecomposition(false, 0f);
                 return;
             }
+
+            _rb.angularVelocity = 0f;
 
             Vector2 move = inputReader.MoveInput;
             float throttle = move.y;
             float steer = move.x;
             bool handbrake = inputReader.IsSprintHeld;
 
-            // Forward acceleration / reverse
             Vector2 forwardDir = transform.up;
+            Vector2 rightDir = transform.right;
             float forwardSpeed = Vector2.Dot(_rb.linearVelocity, forwardDir);
+            float rightSpeed = Vector2.Dot(_rb.linearVelocity, rightDir);
+
+            bool hasThrottle = Mathf.Abs(throttle) > 0.05f;
 
             if (throttle > 0.05f)
             {
-                _rb.AddForce(forwardDir * (throttle * carData.acceleration * _rb.mass));
+                float accel = forwardSpeed < -0.05f ? carData.brakeDeceleration : carData.acceleration;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, carData.maxForwardSpeed * throttle, accel * Time.fixedDeltaTime);
+                IsBraking = forwardSpeed < -0.05f;
             }
             else if (throttle < -0.05f)
             {
-                float accel = forwardSpeed > 0.1f ? carData.brakeDeceleration : carData.acceleration * 0.7f;
-                _rb.AddForce(forwardDir * (throttle * accel * _rb.mass));
+                float accel = forwardSpeed > 0.05f ? carData.brakeDeceleration : carData.acceleration * 0.7f;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, carData.maxReverseSpeed * throttle, accel * Time.fixedDeltaTime);
+                IsBraking = true;
+            }
+            else
+            {
+                IsBraking = handbrake && Mathf.Abs(forwardSpeed) > 0.1f;
+                float coastDecel = handbrake ? carData.brakeDeceleration * 1.25f : carData.acceleration * 0.80f;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, coastDecel * Time.fixedDeltaTime);
             }
 
-            // Clamp forward / reverse speed
-            forwardSpeed = Vector2.Dot(_rb.linearVelocity, forwardDir);
-            float clampedForward = Mathf.Clamp(forwardSpeed, -carData.maxReverseSpeed, carData.maxForwardSpeed);
-            if (!Mathf.Approximately(clampedForward, forwardSpeed))
-            {
-                Vector2 rightVel = transform.right * Vector2.Dot(_rb.linearVelocity, transform.right);
-                _rb.linearVelocity = forwardDir * clampedForward + rightVel;
-            }
+            _rb.linearVelocity = forwardDir * forwardSpeed + rightDir * rightSpeed;
 
-            // Rotation only when moving (> 0.10 u/s = 10 px/s); inverted in reverse
-            float speed = _rb.linearVelocity.magnitude;
-            if (speed > 0.10f && Mathf.Abs(steer) > 0.01f)
+            // Only steer when genuinely rolling; if gas is not held, require slightly more momentum (> 0.55 u/s) so creeping stops stay straight
+            float minRequiredSpeed = hasThrottle ? MinSteerSpeed : 0.55f;
+            if (Mathf.Abs(steer) > 0.01f && Mathf.Abs(forwardSpeed) > minRequiredSpeed)
             {
-                float handlingBonus = economyManager != null ? economyManager.Progress.GetHandlingBonusRatio() : 0f;
-                float turnSpeed = carData.turnSpeedDeg * (1f + handlingBonus * 0.6f);
-                float dirSign = forwardSpeed >= -0.05f ? 1f : -1f;
-                float deltaAngle = -steer * dirSign * turnSpeed * Time.fixedDeltaTime;
+                float turnRate = ComputeEffectiveTurnRate(forwardSpeed, handbrake);
+                float dirSign = forwardSpeed >= 0f ? 1f : -1f;
+                float deltaAngle = -steer * dirSign * turnRate * Time.fixedDeltaTime;
                 _rb.MoveRotation(_rb.rotation + deltaAngle);
             }
 
@@ -157,10 +202,13 @@ namespace ValetNgebut.Entities
 
             float handlingBonus = economyManager != null ? economyManager.Progress.GetHandlingBonusRatio() : 0f;
             float targetDrift = handbrake ? carData.handbrakeDriftFactor : carData.baseDriftFactor;
-            targetDrift = Mathf.Clamp(targetDrift + rainPenalty - handlingBonus * 0.15f, 0.50f, 0.98f);
+            targetDrift = Mathf.Clamp(targetDrift + rainPenalty - handlingBonus * 0.15f, 0.05f, 0.97f);
 
-            _rb.linearVelocity = forwardVel + rightVel * targetDrift;
-            IsDrifting = _driverInputEnabled && rightVel.magnitude > 0.65f && _rb.linearVelocity.magnitude > 1.0f;
+            float lateralRetention = Mathf.Pow(targetDrift, Time.fixedDeltaTime * 50f);
+            _rb.linearVelocity = forwardVel + rightVel * lateralRetention;
+            IsDrifting = _driverInputEnabled &&
+                         ((handbrake && rightVel.magnitude > 0.45f) || rightVel.magnitude > 1.15f) &&
+                         _rb.linearVelocity.magnitude > 1.2f;
         }
     }
 }

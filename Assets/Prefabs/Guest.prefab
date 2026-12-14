@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9120405465012200472}
   - component: {fileID: 4269491566992930195}
+  - component: {fileID: 7967004528339922417}
   m_Layer: 0
   m_Name: Body
   m_TagString: Untagged
@@ -27,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.26, y: 0.26, z: 1}
+  m_LocalScale: {x: 0.11, y: 0.11, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8021598892976676765}
@@ -81,8 +82,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 14
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: c83a35e80e5400d48b6ebcf29e544744, type: 3}
-  m_Color: {r: 0.95, g: 0.75, b: 0.55, a: 1}
+  m_Sprite: {fileID: 4320615510900035122, guid: a927b89b3b6211947b16430867b305d4, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -91,6 +92,28 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &7967004528339922417
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2012451280586001325}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: b0930e805841d97459e21bb55d049514, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &2490579208629921494
 GameObject:
   m_ObjectHideFlags: 0
@@ -427,9 +450,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8021598892976676765}
+  - component: {fileID: 7845910192548375217}
   - component: {fileID: 5693296976480534369}
   - component: {fileID: 8596888267550250839}
-  m_Layer: 0
+  m_Layer: 12
   m_Name: Guest
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -453,6 +477,42 @@ Transform:
   - {fileID: 3371114716092181918}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!58 &7845910192548375217
+CircleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7577448977759423108}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 6200000, guid: 36f612d3be5c7b74bab2d907b3b08c7c, type: 2}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_Radius: 0.13
 --- !u!114 &5693296976480534369
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -465,9 +525,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4893df71cf5476f42bf88ddbb767b775, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ValetNgebut.Entities::ValetNgebut.Entities.GuestController
-  spriteRenderer: {fileID: 0}
-  normalColor: {r: 0.95, g: 0.75, b: 0.55, a: 1}
-  vipColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  spriteRenderer: {fileID: 4269491566992930195}
+  guestCollider: {fileID: 7845910192548375217}
+  animator: {fileID: 7967004528339922417}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
+  vipColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!114 &8596888267550250839
 MonoBehaviour:
   m_ObjectHideFlags: 0

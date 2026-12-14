@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using TMPro;
+using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -37,10 +38,10 @@ public static class BuildValetArena
         Sprite arrowSprite = CreateOrLoadSprite("ArrowSprite.png", DrawArrowTexture);
         TMP_FontAsset fontAsset = EnsureTmpFontAsset();
 
-        // 1. ScriptableObjects
-        CarDataSO cityData = CreateOrUpdateCarData("CarData_CityCar.asset", CarType.CityCar, "City Car", 64f, 110f, new Vector2(0.58f, 1.04f), 5.5f, 2.6f, 8.5f, 11f, 220f, 0.75f, 0.94f);
-        CarDataSO sportData = CreateOrUpdateCarData("CarData_Sport.asset", CarType.Sport, "Mobil Sport", 68f, 125f, new Vector2(0.62f, 1.18f), 6.8f, 3.0f, 11.0f, 12.5f, 240f, 0.90f, 0.96f);
-        CarDataSO suvData = CreateOrUpdateCarData("CarData_SUV.asset", CarType.SUV, "SUV / Van VIP", 76f, 140f, new Vector2(0.70f, 1.32f), 4.9f, 2.4f, 7.2f, 10.0f, 175f, 0.72f, 0.92f);
+        // 1. ScriptableObjects (Ackermann turning radius & responsive steering)
+        CarDataSO cityData = CreateOrUpdateCarData("CarData_CityCar.asset", CarType.CityCar, "City Car", 64f, 110f, new Vector2(0.58f, 1.04f), 5.6f, 2.5f, 9.5f, 12.5f, 170f, 0.18f, 0.93f);
+        CarDataSO sportData = CreateOrUpdateCarData("CarData_Sport.asset", CarType.Sport, "Mobil Sport", 68f, 125f, new Vector2(0.62f, 1.18f), 6.8f, 2.8f, 11.5f, 13.5f, 195f, 0.28f, 0.95f);
+        CarDataSO suvData = CreateOrUpdateCarData("CarData_SUV.asset", CarType.SUV, "SUV / Van VIP", 76f, 140f, new Vector2(0.70f, 1.32f), 5.0f, 2.3f, 8.0f, 11.0f, 145f, 0.16f, 0.91f);
 
         ShiftConfigSO shift1 = CreateOrUpdateShift("ShiftConfig_1.asset", 1, "Shift Pagi Cerah", 150f, 10f, 14f, new[] { CarType.CityCar }, 0.0f, false, 6f, 8f, 0.0f, 30f, 34f);
         ShiftConfigSO shift2 = CreateOrUpdateShift("ShiftConfig_2.asset", 2, "Shift Siang Ramai", 180f, 7f, 11f, new[] { CarType.CityCar, CarType.Sport, CarType.SUV }, 0.15f, true, 5f, 8f, 0.0f, 26f, 30f);
@@ -323,8 +324,10 @@ public static class BuildValetArena
         rb.freezeRotation = true;
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
+        var zeroFriction = EnsureZeroFrictionMaterial();
         var col = go.AddComponent<CircleCollider2D>();
         col.radius = 0.14f;
+        col.sharedMaterial = zeroFriction;
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(go.transform);
@@ -361,8 +364,9 @@ public static class BuildValetArena
 
         var rb = go.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
+        rb.mass = 30f;
         rb.linearDamping = 1.6f;
-        rb.angularDamping = 4f;
+        rb.angularDamping = 8f;
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
         var solidCol = go.AddComponent<BoxCollider2D>();
@@ -412,7 +416,8 @@ public static class BuildValetArena
         asr.sortingOrder = 40;
         arrow.SetActive(false);
 
-        // Skid trails
+        // Skid trails (persistent Material asset so prefabs never lose shader/turn magenta)
+        Material skidMat = EnsureSkidMaterial();
         var trails = new TrailRenderer[2];
         for (int i = 0; i < 2; i++)
         {
@@ -425,9 +430,9 @@ public static class BuildValetArena
             tr.endWidth = 0.08f;
             tr.emitting = false;
             tr.sortingOrder = 9;
-            tr.startColor = new Color(0.12f, 0.12f, 0.12f, 0.65f);
-            tr.endColor = new Color(0.12f, 0.12f, 0.12f, 0f);
-            tr.material = new Material(Shader.Find("Sprites/Default"));
+            tr.startColor = new Color(0.10f, 0.10f, 0.12f, 0.65f);
+            tr.endColor = new Color(0.10f, 0.10f, 0.12f, 0f);
+            tr.sharedMaterial = skidMat;
             trails[i] = tr;
         }
 
@@ -436,7 +441,7 @@ public static class BuildValetArena
 
         var exitAnchor = new GameObject("ExitOffsetAnchor").transform;
         exitAnchor.SetParent(go.transform);
-        exitAnchor.localPosition = new Vector3(-size.x * 0.9f, 0f, 0f);
+        exitAnchor.localPosition = new Vector3(-Mathf.Max(0.74f, size.x * 0.95f), 0f, 0f);
 
         var sm = go.AddComponent<CarStateMachine>();
         var phys = go.AddComponent<CarPhysics2D>();
@@ -452,6 +457,37 @@ public static class BuildValetArena
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         UnityEngine.Object.DestroyImmediate(go);
         return prefab.GetComponent<CarStateMachine>();
+    }
+
+    private static Material EnsureSkidMaterial()
+    {
+        string matPath = $"{SpritesDir}/SkidTrailMat.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default") ?? Shader.Find("Sprites/Default");
+            mat = new Material(sh);
+            AssetDatabase.CreateAsset(mat, matPath);
+            AssetDatabase.SaveAssets();
+        }
+        return mat;
+    }
+
+    private static PhysicsMaterial2D EnsureZeroFrictionMaterial()
+    {
+        string matPath = $"{DataDir}/ZeroFrictionMat.physicsMaterial2D";
+        var mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(matPath);
+        if (mat == null)
+        {
+            mat = new PhysicsMaterial2D("ZeroFrictionMat")
+            {
+                friction = 0f,
+                bounciness = 0f
+            };
+            AssetDatabase.CreateAsset(mat, matPath);
+            AssetDatabase.SaveAssets();
+        }
+        return mat;
     }
 
     private static GameObject CreateLightChild(string name, Transform parent, Sprite sprite, Vector3 localPos, Vector2 scale, Color col)
@@ -498,6 +534,14 @@ public static class BuildValetArena
     private static GuestController CreateGuestPrefab(Sprite circleSprite, Sprite ringSprite, Sprite squareSprite, TMP_FontAsset font)
     {
         var go = new GameObject("Guest");
+        int guestLayer = LayerMask.NameToLayer("Guest");
+        if (guestLayer >= 0) go.layer = guestLayer;
+
+        var guestCol = go.AddComponent<CircleCollider2D>();
+        guestCol.radius = 0.13f;
+        guestCol.sharedMaterial = EnsureZeroFrictionMaterial();
+        guestCol.enabled = false;
+
         var body = new GameObject("Body");
         body.transform.SetParent(go.transform);
         body.transform.localScale = new Vector3(0.26f, 0.26f, 1f);
@@ -615,16 +659,18 @@ public static class BuildValetArena
         floatingTextPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsDir}/FloatingText.prefab").GetComponent<FloatingTextItem>();
         playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsDir}/Player.prefab");
 
-        // Camera
+        // Camera + Cinemachine 3.1.8 Brain
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
-        camGo.transform.position = new Vector3(-2.7f, 0f, -10f);
+        camGo.transform.position = new Vector3(-2.45f, -0.85f, -10f);
         var cam = camGo.AddComponent<Camera>();
         cam.orthographic = true;
         cam.orthographicSize = 3.2f;
         cam.backgroundColor = new Color(0.18f, 0.28f, 0.18f);
         camGo.AddComponent<AudioListener>();
-        var camFollow = camGo.AddComponent<CameraFollowController>();
+        var brain = camGo.AddComponent<CinemachineBrain>();
+        brain.UpdateMethod = CinemachineBrain.UpdateMethods.LateUpdate;
+        brain.BlendUpdateMethod = CinemachineBrain.BrainUpdateMethods.LateUpdate;
 
         // EventSystem (Input System UI)
         var esGo = new GameObject("EventSystem");
@@ -633,10 +679,23 @@ public static class BuildValetArena
         var inputAsset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Misc/InputSystem_Actions.inputactions");
         if (inputAsset != null) uiModule.actionsAsset = inputAsset;
 
-        // World Container
+        // World Container + Cinemachine Confiner Polygon
         var worldRoot = new GameObject("World");
         var arenaBounds = worldRoot.AddComponent<ArenaBounds>();
         arenaBounds.SetWorldBounds(new Rect(-9.6f, -5.4f, 19.2f, 10.8f));
+
+        var boundsGo = new GameObject("CameraBounds2D");
+        boundsGo.transform.SetParent(worldRoot.transform);
+        boundsGo.layer = LayerMask.NameToLayer("Ignore Raycast");
+        var boundsPoly = boundsGo.AddComponent<PolygonCollider2D>();
+        boundsPoly.isTrigger = true;
+        boundsPoly.points = new[]
+        {
+            new Vector2(-9.6f, -5.4f),
+            new Vector2(9.6f, -5.4f),
+            new Vector2(9.6f, 5.4f),
+            new Vector2(-9.6f, 5.4f)
+        };
 
         BuildArenaVisualsAndColliders(worldRoot.transform, square, circle, out LobbyZone lobbyZone, out PickUpZone pickUpZone, out Transform npcNorth, out Transform npcSouth);
         BuildParkingLot(worldRoot.transform, square, parkingSlotPrefabGo);
@@ -662,9 +721,46 @@ public static class BuildValetArena
 
         // Player
         var player = PrefabUtility.InstantiatePrefab(playerPrefab) as GameObject;
-        player.transform.position = new Vector3(-2.75f, 0f, 0f);
+        player.transform.position = new Vector3(-2.45f, -0.85f, 0f);
         player.GetComponent<PlayerMovement>().Configure(inputReader, ecoMgr);
         player.GetComponent<PlayerInteractor>().Configure(inputReader);
+
+        // Cinemachine Virtual Camera (CM_PlayerCamera)
+        var cmGo = new GameObject("CM_PlayerCamera");
+        cmGo.transform.position = new Vector3(-2.45f, -0.85f, -10f);
+        var vcam = cmGo.AddComponent<CinemachineCamera>();
+        var lens = vcam.Lens;
+        lens.OrthographicSize = 3.4f;
+        vcam.Lens = lens;
+        vcam.Target = new CameraTarget { TrackingTarget = player.transform };
+
+        var composer = cmGo.AddComponent<CinemachinePositionComposer>();
+        composer.CameraDistance = 10f;
+        composer.Damping = new Vector3(0.06f, 0.06f, 0f);
+        composer.CenterOnActivate = true;
+        composer.Lookahead = new LookaheadSettings
+        {
+            Enabled = false,
+            Time = 0f,
+            Smoothing = 0f,
+            IgnoreY = false
+        };
+
+        var confiner = cmGo.AddComponent<CinemachineConfiner2D>();
+        confiner.BoundingShape2D = boundsPoly;
+        confiner.Damping = 0f;
+        confiner.OversizeWindow = new CinemachineConfiner2D.OversizeWindowSettings
+        {
+            Enabled = false,
+            MaxWindowSize = 4.5f,
+            Padding = 0f
+        };
+        confiner.InvalidateBoundingShapeCache();
+
+        cmGo.AddComponent<CinemachineImpulseListener>();
+        var impulseSrc = cmGo.AddComponent<CinemachineImpulseSource>();
+        var camFollow = cmGo.AddComponent<CameraFollowController>();
+        camFollow.Configure(vcam, composer, confiner, impulseSrc, boundsPoly);
         camFollow.SetTarget(player.transform, player.GetComponent<Rigidbody2D>());
 
         // UI Canvas
@@ -684,132 +780,172 @@ public static class BuildValetArena
         // Grass Base
         CreateBoxSprite("GrassBase", parent, square, Vector2.zero, new Vector2(19.2f, 10.8f), new Color(0.42f, 0.64f, 0.34f), "Default", 0);
 
-        // Hotel Left Building & Canopy
-        var hotel = CreateBoxSprite("HotelBuilding", parent, square, new Vector2(-8.8f, 0f), new Vector2(1.6f, 10.4f), new Color(0.86f, 0.80f, 0.68f), "Default", 12, true, wallLayer);
-        var canopy = CreateBoxSprite("HotelGlassCanopy", parent, square, new Vector2(-7.35f, 0f), new Vector2(1.3f, 2.8f), new Color(0.55f, 0.85f, 0.95f, 0.45f), "Default", 30);
+        // Hotel Left Building & Canopy (X: -9.6 .. -8.1)
+        CreateBoxSprite("HotelBuilding", parent, square, new Vector2(-8.85f, 0f), new Vector2(1.5f, 10.8f), new Color(0.86f, 0.80f, 0.68f), "Default", 12, true, wallLayer);
+        CreateBoxSprite("HotelGlassCanopy", parent, square, new Vector2(-7.50f, 0f), new Vector2(1.2f, 2.6f), new Color(0.55f, 0.85f, 0.95f, 0.45f), "Default", 30);
 
-        // Red Carpet Drop-Off Strip
-        CreateBoxSprite("RedCarpet", parent, square, new Vector2(-7.0f, 0f), new Vector2(0.95f, 4.4f), new Color(0.76f, 0.16f, 0.18f), "Default", 5);
+        // Red Carpet Drop-Off Strip (X: -8.1 .. -6.9, Y: -2.75 .. +3.25 covering all 3 FIFO slots)
+        CreateBoxSprite("RedCarpet", parent, square, new Vector2(-7.50f, 0.25f), new Vector2(1.2f, 6.0f), new Color(0.76f, 0.16f, 0.18f), "Default", 5);
 
-        // Roundabout Asphalt & Central Fountain
-        CreateBoxSprite("RoundaboutAsphalt", parent, square, new Vector2(-5.2f, 0f), new Vector2(5.2f, 7.6f), new Color(0.28f, 0.30f, 0.33f), "Default", 1);
-        CreateBoxSprite("FountainIsland", parent, circle, new Vector2(-5.0f, 0f), new Vector2(2.3f, 2.3f), new Color(0.38f, 0.62f, 0.34f), "Default", 6, true, wallLayer);
-        CreateBoxSprite("FountainWater", parent, circle, new Vector2(-5.0f, 0f), new Vector2(1.5f, 1.5f), new Color(0.32f, 0.72f, 0.92f), "Default", 7);
+        // Roundabout Asphalt & Smaller Central Fountain (r=0.48 u at (-4.80, 0) so 2 cars fit comfortably side-by-side)
+        CreateBoxSprite("RoundaboutAsphalt", parent, square, new Vector2(-5.20f, 0f), new Vector2(5.8f, 9.2f), new Color(0.28f, 0.30f, 0.33f), "Default", 1);
+        CreateCircleSprite("FountainIsland", parent, circle, new Vector2(-4.80f, 0f), new Vector2(0.96f, 0.96f), new Color(0.38f, 0.62f, 0.34f), 6, true, wallLayer);
+        CreateBoxSprite("FountainWater", parent, circle, new Vector2(-4.80f, 0f), new Vector2(0.64f, 0.64f), new Color(0.32f, 0.72f, 0.92f), "Default", 7);
 
-        // Valet Booth & PickUp Sidewalk
-        CreateBoxSprite("ValetSidewalk", parent, square, new Vector2(-2.95f, 0.3f), new Vector2(1.2f, 4.4f), new Color(0.76f, 0.75f, 0.70f), "Default", 2);
-        CreateBoxSprite("ValetBooth", parent, square, new Vector2(-2.75f, 0.9f), new Vector2(0.65f, 0.65f), new Color(0.88f, 0.72f, 0.48f), "Default", 12, true, wallLayer);
+        // Valet Booth & PickUp Sidewalk (X: -2.65 .. -1.95, open walkway on left side X: -2.50)
+        CreateBoxSprite("ValetSidewalk", parent, square, new Vector2(-2.30f, 0.3f), new Vector2(0.70f, 4.4f), new Color(0.76f, 0.75f, 0.70f), "Default", 5);
+        CreateBoxSprite("ValetBooth", parent, square, new Vector2(-2.15f, 0.85f), new Vector2(0.45f, 0.55f), new Color(0.88f, 0.72f, 0.48f), "Default", 12, true, wallLayer);
 
-        // Main 2-Lane Road (X: -2.1 .. +1.4) + Top/Bottom Connectors
-        CreateBoxSprite("MainRoad", parent, square, new Vector2(-0.35f, 0f), new Vector2(3.1f, 10.8f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
-        CreateBoxSprite("RoadDivider", parent, square, new Vector2(-0.35f, 0f), new Vector2(0.08f, 10.8f), new Color(0.95f, 0.80f, 0.25f), "Default", 5);
-        CreateBoxSprite("TopConnector", parent, square, new Vector2(-0.35f, 3.6f), new Vector2(6.8f, 1.9f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
-        CreateBoxSprite("BottomConnector", parent, square, new Vector2(-0.35f, -3.6f), new Vector2(6.8f, 1.9f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
+        // Main 2-Lane Road (X: -1.75 .. +1.25) + Top/Bottom Connectors
+        CreateBoxSprite("MainRoad", parent, square, new Vector2(-0.25f, 0f), new Vector2(3.0f, 10.8f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
+        CreateBoxSprite("RoadDivider", parent, square, new Vector2(-0.25f, 0f), new Vector2(0.08f, 10.8f), new Color(0.95f, 0.80f, 0.25f), "Default", 5);
+        CreateBoxSprite("TopConnector", parent, square, new Vector2(-0.25f, 3.6f), new Vector2(7.4f, 2.0f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
+        CreateBoxSprite("BottomConnector", parent, square, new Vector2(-0.25f, -3.6f), new Vector2(7.4f, 2.0f), new Color(0.24f, 0.26f, 0.29f), "Default", 1);
 
-        // Center Pedestrian Bridge (Player passes, NPCCar passes, PlayerCar blocked by left/right bollards)
-        CreateBoxSprite("PedestrianBridgeVisual", parent, square, new Vector2(-0.35f, 0f), new Vector2(3.3f, 1.0f), new Color(0.82f, 0.79f, 0.72f), "Default", 6);
-        CreateBoxSprite("BridgeBollardLeft", parent, square, new Vector2(-2.0f, 0f), new Vector2(0.22f, 1.1f), new Color(0.45f, 0.45f, 0.48f), "Default", 12, true, bridgeLayer);
-        CreateBoxSprite("BridgeBollardRight", parent, square, new Vector2(1.3f, 0f), new Vector2(0.22f, 1.1f), new Color(0.45f, 0.45f, 0.48f), "Default", 12, true, bridgeLayer);
+        // Center Pedestrian Bridge (Player & NPCCar pass, PlayerCar blocked by bollards)
+        CreateBoxSprite("PedestrianBridgeVisual", parent, square, new Vector2(-0.25f, 0f), new Vector2(3.4f, 1.0f), new Color(0.82f, 0.79f, 0.72f), "Default", 6);
+        CreateBoxSprite("BridgeBollardLeft", parent, square, new Vector2(-1.85f, 0f), new Vector2(0.20f, 1.05f), new Color(0.45f, 0.45f, 0.48f), "Default", 12, true, bridgeLayer);
+        CreateBoxSprite("BridgeBollardRight", parent, square, new Vector2(1.35f, 0f), new Vector2(0.20f, 1.05f), new Color(0.45f, 0.45f, 0.48f), "Default", 12, true, bridgeLayer);
 
-        // Outer Arena Perimeter Walls
-        CreateBoxSprite("WallTop", parent, square, new Vector2(0f, 5.5f), new Vector2(19.6f, 0.3f), Color.gray, "Default", 12, true, wallLayer);
-        CreateBoxSprite("WallBottom", parent, square, new Vector2(0f, -5.5f), new Vector2(19.6f, 0.3f), Color.gray, "Default", 12, true, wallLayer);
-        CreateBoxSprite("WallRight", parent, square, new Vector2(9.7f, 0f), new Vector2(0.3f, 11.0f), Color.gray, "Default", 12, true, wallLayer);
+        // Grass Curbs flanking Bridge & sealing asphalt-to-grass boundaries flush against all roads
+        Color curbGrassCol = new Color(0.38f, 0.60f, 0.30f);
+        CreateBoxSprite("CurbCenterLeftTop", parent, square, new Vector2(-1.85f, 1.575f), new Vector2(0.20f, 2.05f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbCenterLeftBot", parent, square, new Vector2(-1.85f, -1.575f), new Vector2(0.20f, 2.05f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbCenterRightTop", parent, square, new Vector2(1.45f, 1.575f), new Vector2(0.40f, 2.05f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbCenterRightBot", parent, square, new Vector2(1.45f, -1.575f), new Vector2(0.40f, 2.05f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbRoundaboutTop", parent, square, new Vector2(-2.125f, 2.55f), new Vector2(0.35f, 0.10f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbRoundaboutBot", parent, square, new Vector2(-2.125f, -2.25f), new Vector2(0.35f, 0.70f), curbGrassCol, "Default", 6, true, wallLayer);
+        CreateBoxSprite("CurbTopLeft", parent, square, new Vector2(-4.925f, 4.95f), new Vector2(6.35f, 0.70f), curbGrassCol, "Default", 2, true, wallLayer);
+        CreateBoxSprite("CurbBotLeft", parent, square, new Vector2(-4.925f, -4.95f), new Vector2(6.35f, 0.70f), curbGrassCol, "Default", 2, true, wallLayer);
+        CreateBoxSprite("CurbTopRight", parent, square, new Vector2(5.425f, 5.10f), new Vector2(8.35f, 0.40f), curbGrassCol, "Default", 2, true, wallLayer);
+        CreateBoxSprite("CurbBotRight", parent, square, new Vector2(5.425f, -5.10f), new Vector2(8.35f, 0.40f), curbGrassCol, "Default", 2, true, wallLayer);
+        CreateBoxSprite("CurbTopRightCorner", parent, square, new Vector2(1.425f, 4.75f), new Vector2(0.35f, 0.30f), curbGrassCol, "Default", 2, true, wallLayer);
+        CreateBoxSprite("CurbBotRightCorner", parent, square, new Vector2(1.425f, -4.75f), new Vector2(0.35f, 0.30f), curbGrassCol, "Default", 2, true, wallLayer);
 
-        // LobbyZone + Entry/Exit Paths + 3 DropOff Slots
+        // Outer Perimeter Walls (split around MainRoad so NPCCars enter/exit freely, RoadCap blocks PlayerCar only)
+        CreateBoxSprite("WallTopLeft", parent, square, new Vector2(-5.675f, 5.45f), new Vector2(7.85f, 0.30f), Color.gray, "Default", 12, true, wallLayer);
+        CreateBoxSprite("WallTopRight", parent, square, new Vector2(5.425f, 5.45f), new Vector2(8.35f, 0.30f), Color.gray, "Default", 12, true, wallLayer);
+        CreateBoxSprite("WallBotLeft", parent, square, new Vector2(-5.675f, -5.45f), new Vector2(7.85f, 0.30f), Color.gray, "Default", 12, true, wallLayer);
+        CreateBoxSprite("WallBotRight", parent, square, new Vector2(5.425f, -5.45f), new Vector2(8.35f, 0.30f), Color.gray, "Default", 12, true, wallLayer);
+        CreateBoxSprite("RoadCapNorth", parent, square, new Vector2(-0.25f, 5.45f), new Vector2(3.0f, 0.25f), new Color(0.24f, 0.26f, 0.29f, 0.05f), "Default", 1, true, bridgeLayer);
+        CreateBoxSprite("RoadCapSouth", parent, square, new Vector2(-0.25f, -5.45f), new Vector2(3.0f, 0.25f), new Color(0.24f, 0.26f, 0.29f, 0.05f), "Default", 1, true, bridgeLayer);
+        CreateBoxSprite("WallRight", parent, square, new Vector2(9.65f, 0f), new Vector2(0.30f, 11.2f), Color.gray, "Default", 12, true, wallLayer);
+
+        // LobbyZone + Entry/Exit Paths + 3 FIFO DropOff Slots (Slot 0 front/middle -> Slot 2 rear/top)
         var lobbyGo = new GameObject("LobbyZone");
         lobbyGo.transform.SetParent(parent);
         lobbyZone = lobbyGo.AddComponent<LobbyZone>();
 
         var entryPath = CreatePath("LobbyEntryPath", lobbyGo.transform, new[]
         {
-            new Vector2(-1.8f, 3.8f), new Vector2(-5.2f, 3.8f), new Vector2(-6.7f, 2.4f)
+            new Vector2(-1.00f, 6.40f),
+            new Vector2(-1.00f, 4.90f),
+            new Vector2(-1.35f, 4.00f),
+            new Vector2(-2.25f, 3.65f),
+            new Vector2(-3.60f, 3.70f),
+            new Vector2(-5.10f, 3.75f),
+            new Vector2(-6.50f, 3.55f),
+            new Vector2(-7.25f, 3.15f),
+            new Vector2(-7.50f, 2.75f),
+            new Vector2(-7.50f, 2.40f)
         });
         var exitPath = CreatePath("LobbyExitPath", lobbyGo.transform, new[]
         {
-            new Vector2(-6.6f, -3.5f), new Vector2(-1.4f, -3.5f), new Vector2(-1.2f, -6.4f)
+            new Vector2(-7.20f, -2.55f),
+            new Vector2(-6.65f, -3.35f),
+            new Vector2(-5.20f, -3.70f),
+            new Vector2(-3.00f, -3.70f),
+            new Vector2(-1.55f, -3.95f),
+            new Vector2(-1.05f, -4.65f),
+            new Vector2(-1.00f, -6.50f)
         });
 
         Transform[] dropSlots = new Transform[3];
-        float[] dropYs = { 1.3f, 0f, -1.3f };
+        float[] dropYs = { -0.75f, 0.65f, 2.05f };
         for (int i = 0; i < 3; i++)
         {
             var s = new GameObject($"DropOffSlot_{i}").transform;
             s.SetParent(lobbyGo.transform);
-            s.position = new Vector3(-6.7f, dropYs[i], 0f);
+            s.position = new Vector3(-7.50f, dropYs[i], 0f);
             dropSlots[i] = s;
         }
         var overflowPt = new GameObject("OverflowWaitPoint").transform;
         overflowPt.SetParent(lobbyGo.transform);
-        overflowPt.position = new Vector3(-3.6f, 3.6f, 0f);
+        overflowPt.position = new Vector3(-4.50f, 3.60f, 0f);
         lobbyZone.Configure(dropSlots, overflowPt, entryPath, exitPath);
 
-        // PickUpZone + 4 Wait Points + Handover Trigger
+        // PickUpZone + 4 Wait Points + Handover Trigger (centered in open lane X: -4.1 .. -2.75)
         var pickGo = new GameObject("PickUpZone");
         pickGo.transform.SetParent(parent);
         pickGo.layer = triggerLayer;
-        pickGo.transform.position = new Vector3(-3.65f, 1.5f, 0f);
+        pickGo.transform.position = new Vector3(-3.42f, 0.90f, 0f);
         var pickCol = pickGo.AddComponent<BoxCollider2D>();
         pickCol.isTrigger = true;
-        pickCol.size = new Vector2(1.4f, 2.4f);
+        pickCol.size = new Vector2(1.35f, 2.40f);
         pickUpZone = pickGo.AddComponent<PickUpZone>();
 
         Transform[] waitPts = new Transform[4];
+        float[] waitYs = { 2.05f, 1.60f, 0.20f, -0.25f };
         for (int i = 0; i < 4; i++)
         {
             var w = new GameObject($"PickUpWait_{i}").transform;
             w.SetParent(pickGo.transform);
-            w.position = new Vector3(-2.75f, 2.1f - i * 0.45f, 0f);
+            w.position = new Vector3(-2.45f, waitYs[i], 0f);
             waitPts[i] = w;
         }
         var pickExit = CreatePath("PickUpExitPath", pickGo.transform, new[]
         {
-            new Vector2(-3.65f, -3.6f), new Vector2(-1.2f, -3.6f), new Vector2(-1.2f, -6.5f)
+            new Vector2(-3.55f, -1.60f),
+            new Vector2(-3.45f, -3.05f),
+            new Vector2(-2.55f, -3.65f),
+            new Vector2(-1.45f, -3.90f),
+            new Vector2(-1.02f, -4.65f),
+            new Vector2(-1.00f, -6.50f)
         });
         pickUpZone.Configure(waitPts, pickExit);
 
-        // NPC Lane Spawns
+        // NPC Lane Spawns (clear of split perimeter walls)
         npcNorth = new GameObject("NPCSpawnNorth").transform;
         npcNorth.SetParent(parent);
-        npcNorth.position = new Vector3(-1.15f, 5.6f, 0f);
+        npcNorth.position = new Vector3(-1.00f, 5.80f, 0f);
 
         npcSouth = new GameObject("NPCSpawnSouth").transform;
         npcSouth.SetParent(parent);
-        npcSouth.position = new Vector3(0.45f, -5.6f, 0f);
+        npcSouth.position = new Vector3(0.50f, -5.80f, 0f);
     }
 
     private static void BuildParkingLot(Transform parent, Sprite square, GameObject slotPrefabGo)
     {
         int wallLayer = LayerMask.NameToLayer("WallPillar");
 
-        // Asphalt surface (X: 1.5 .. 9.4, Y: -4.8 .. 4.8)
-        CreateBoxSprite("ParkingAsphalt", parent, square, new Vector2(5.45f, 0f), new Vector2(7.9f, 9.6f), new Color(0.27f, 0.29f, 0.32f), "Default", 1);
+        // Asphalt surface (X: 1.6 .. 9.5, Y: -4.9 .. 4.9)
+        CreateBoxSprite("ParkingAsphalt", parent, square, new Vector2(5.55f, 0f), new Vector2(7.9f, 9.8f), new Color(0.27f, 0.29f, 0.32f), "Default", 1);
 
-        // Central Planter Pillars (solid obstacles like in reference image)
-        CreateBoxSprite("ParkingMedianTop", parent, square, new Vector2(5.45f, 1.85f), new Vector2(2.6f, 0.55f), new Color(0.35f, 0.58f, 0.30f), "Default", 12, true, wallLayer);
-        CreateBoxSprite("ParkingMedianBottom", parent, square, new Vector2(5.45f, -1.85f), new Vector2(2.6f, 0.55f), new Color(0.35f, 0.58f, 0.30f), "Default", 12, true, wallLayer);
+        // Compact planter pillars flanking middle parking row (leaves wide 2.60 u aisles top & bottom)
+        CreateBoxSprite("ParkingMedianLeft", parent, square, new Vector2(2.45f, 0f), new Vector2(0.55f, 1.2f), new Color(0.35f, 0.58f, 0.30f), "Default", 12, true, wallLayer);
+        CreateBoxSprite("ParkingMedianRight", parent, square, new Vector2(8.65f, 0f), new Vector2(0.55f, 1.2f), new Color(0.35f, 0.58f, 0.30f), "Default", 12, true, wallLayer);
 
         // 16 Parking Slots: Top Row (6), Middle Row (4), Bottom Row (6)
         var slotsParent = new GameObject("ParkingSlots").transform;
         slotsParent.SetParent(parent);
 
-        float[] topXs = { 2.4f, 3.6f, 4.8f, 6.1f, 7.3f, 8.5f };
-        for (int i = 0; i < topXs.Length; i++)
+        float[] rowXs = { 2.45f, 3.70f, 4.95f, 6.20f, 7.45f, 8.70f };
+        for (int i = 0; i < rowXs.Length; i++)
         {
-            bool bonus = (i == 0 || i == topXs.Length - 1);
-            SpawnSlot(slotsParent, slotPrefabGo, new Vector3(topXs[i], 3.9f, 0f), 180f, bonus, $"Slot_Top_{i}");
+            bool bonus = (i == 0 || i == rowXs.Length - 1);
+            SpawnSlot(slotsParent, slotPrefabGo, new Vector3(rowXs[i], 4.10f, 0f), 180f, bonus, $"Slot_Top_{i}");
         }
 
-        float[] midXs = { 3.5f, 4.7f, 6.2f, 7.4f };
+        float[] midXs = { 3.70f, 4.95f, 6.20f, 7.45f };
         for (int i = 0; i < midXs.Length; i++)
         {
             SpawnSlot(slotsParent, slotPrefabGo, new Vector3(midXs[i], 0.0f, 0f), 0f, false, $"Slot_Mid_{i}");
         }
 
-        for (int i = 0; i < topXs.Length; i++)
+        for (int i = 0; i < rowXs.Length; i++)
         {
-            bool bonus = (i == 0 || i == topXs.Length - 1);
-            SpawnSlot(slotsParent, slotPrefabGo, new Vector3(topXs[i], -3.9f, 0f), 0f, bonus, $"Slot_Bot_{i}");
+            bool bonus = (i == 0 || i == rowXs.Length - 1);
+            SpawnSlot(slotsParent, slotPrefabGo, new Vector3(rowXs[i], -4.10f, 0f), 0f, bonus, $"Slot_Bot_{i}");
         }
     }
 
@@ -841,6 +977,30 @@ public static class BuildValetArena
 
         if (addCollider)
             go.AddComponent<BoxCollider2D>();
+
+        return go;
+    }
+
+    private static GameObject CreateCircleSprite(
+        string name, Transform parent, Sprite sprite, Vector2 pos, Vector2 size, Color color,
+        int order, bool addCollider = false, int layer = 0)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent);
+        go.transform.position = pos;
+        go.transform.localScale = new Vector3(size.x, size.y, 1f);
+        if (layer > 0) go.layer = layer;
+
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = color;
+        sr.sortingOrder = order;
+
+        if (addCollider)
+        {
+            var cc = go.AddComponent<CircleCollider2D>();
+            cc.radius = 0.5f;
+        }
 
         return go;
     }
@@ -944,6 +1104,7 @@ public static class BuildValetArena
 
         var hudCtrl = canvasGo.AddComponent<HUDController>();
         hudCtrl.Configure(hudRoot, stars, moneyText, timerText, shiftText, rushBadge, overflowBadge, promptRoot, promptText);
+        hudRoot.SetActive(false);
 
         // MainMenu, ShiftIntro, Pause, GameOver, Victory
         var mainMenu = CreatePanel("MainMenuPanel", canvasGo.transform, square, new Color(0.08f, 0.12f, 0.18f, 0.92f));
@@ -954,19 +1115,23 @@ public static class BuildValetArena
         var introPanel = CreatePanel("ShiftIntroPanel", canvasGo.transform, square, new Color(0.05f, 0.08f, 0.12f, 0.78f));
         var introText = CreateUiText("IntroText", introPanel.transform, font, "SHIFT 1", 56f, Color.yellow);
         introText.rectTransform.sizeDelta = new Vector2(900f, 300f);
+        introPanel.SetActive(false);
 
         var pausePanel = CreatePanel("PausePanel", canvasGo.transform, square, new Color(0.05f, 0.06f, 0.10f, 0.85f));
         CreateUiText("PauseTitle", pausePanel.transform, font, "JEDA", 56f, Color.white).rectTransform.anchoredPosition = new Vector2(0f, 120f);
         var resumeBtn = CreateUiButton("ResumeButton", pausePanel.transform, square, font, "LANJUT", new Vector2(0f, 0f), new Vector2(280f, 70f), new Color(0.22f, 0.72f, 0.34f));
         var pauseMenuBtn = CreateUiButton("MenuButton", pausePanel.transform, square, font, "MENU UTAMA", new Vector2(0f, -95f), new Vector2(280f, 70f), new Color(0.65f, 0.25f, 0.25f));
+        pausePanel.SetActive(false);
 
         var gameOverPanel = CreatePanel("GameOverPanel", canvasGo.transform, square, new Color(0.18f, 0.05f, 0.05f, 0.92f));
         CreateUiText("GameOverTitle", gameOverPanel.transform, font, "DIPECAT! (0 BINTANG)", 56f, new Color(1f, 0.35f, 0.3f)).rectTransform.anchoredPosition = new Vector2(0f, 100f);
         var retryBtn = CreateUiButton("RetryButton", gameOverPanel.transform, square, font, "COBA LAGI", new Vector2(0f, -60f), new Vector2(300f, 75f), new Color(0.22f, 0.72f, 0.34f));
+        gameOverPanel.SetActive(false);
 
         var victoryPanel = CreatePanel("VictoryPanel", canvasGo.transform, square, new Color(0.08f, 0.20f, 0.14f, 0.92f));
         CreateUiText("VictoryTitle", victoryPanel.transform, font, "SELAMAT! KARYAWAN TETAP!", 54f, new Color(1f, 0.88f, 0.2f)).rectTransform.anchoredPosition = new Vector2(0f, 100f);
         var playAgainBtn = CreateUiButton("PlayAgainButton", victoryPanel.transform, square, font, "MAIN LAGI", new Vector2(0f, -60f), new Vector2(300f, 75f), new Color(0.22f, 0.72f, 0.34f));
+        victoryPanel.SetActive(false);
 
         var outcomeUi = canvasGo.AddComponent<PauseAndOutcomeUI>();
         outcomeUi.Configure(mainMenu, introPanel, introText, pausePanel, gameOverPanel, victoryPanel, startBtn, resumeBtn, pauseMenuBtn, retryBtn, playAgainBtn, gm);
@@ -982,6 +1147,7 @@ public static class BuildValetArena
         var sumContBtn = CreateUiButton("ContinueButton", summaryPanel.transform, square, font, "TOKO UPGRADE", new Vector2(0f, -210f), new Vector2(340f, 75f), new Color(0.22f, 0.68f, 0.92f));
         var summaryUi = canvasGo.AddComponent<ShiftSummaryUI>();
         summaryUi.Configure(summaryPanel, sumTitle, sumStats, sumContBtn, gm, eco);
+        summaryPanel.SetActive(false);
 
         // Upgrade Shop Panel
         var shopPanel = CreatePanel("UpgradeShopPanel", canvasGo.transform, square, new Color(0.08f, 0.11f, 0.16f, 0.95f));
@@ -1019,6 +1185,7 @@ public static class BuildValetArena
         var nextShiftBtn = CreateUiButton("NextShiftButton", shopPanel.transform, square, font, "LANJUT SHIFT BERIKUTNYA", new Vector2(0f, -320f), new Vector2(460f, 80f), new Color(0.22f, 0.68f, 0.92f));
         var shopUi = canvasGo.AddComponent<UpgradeShopUI>();
         shopUi.Configure(shopPanel, balanceTxt, cards, nextShiftBtn, gm, eco);
+        shopPanel.SetActive(false);
     }
 
     private static GameObject CreatePanel(string name, Transform parent, Sprite sprite, Color bgColor)

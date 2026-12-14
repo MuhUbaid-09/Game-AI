@@ -35,6 +35,12 @@ namespace ValetNgebut.UI
             GameEvents.OnMoneyChanged -= HandleMoneyChanged;
         }
 
+        private void Start()
+        {
+            if (gameManager != null)
+                HandleGameStateChanged(gameManager.CurrentState);
+        }
+
         public void Configure(GameObject root, TextMeshProUGUI balance, UpgradeCardUI[] upgradeCards, UnityEngine.UI.Button nextBtn, GameManager gm, EconomyManager eco)
         {
             panelRoot = root;

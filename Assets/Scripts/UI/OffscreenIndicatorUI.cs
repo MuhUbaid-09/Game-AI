@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using ValetNgebut.Core;
 using ValetNgebut.Data;
 using ValetNgebut.Entities;
 
@@ -13,9 +14,11 @@ namespace ValetNgebut.UI
         [SerializeField] private Camera targetCamera;
         [SerializeField] private RectTransform indicatorContainer;
         [SerializeField] private UnityEngine.UI.Image indicatorPrefab;
-        [SerializeField] private float edgePaddingPx = 48f;
+        [SerializeField] private float edgePaddingPx = 56f;
 
         private readonly List<UnityEngine.UI.Image> _pool = new List<UnityEngine.UI.Image>();
+        private GameManager _gameManager;
+        private Canvas _rootCanvas;
 
         public void Configure(Camera cam, RectTransform container, UnityEngine.UI.Image prefab)
         {
@@ -24,10 +27,27 @@ namespace ValetNgebut.UI
             indicatorPrefab = prefab;
         }
 
+        private void Awake()
+        {
+            _rootCanvas = GetComponentInParent<Canvas>();
+        }
+
+        private void Start()
+        {
+            _gameManager = FindFirstObjectByType<GameManager>();
+        }
+
         private void LateUpdate()
         {
             if (targetCamera == null) targetCamera = Camera.main;
+            if (_gameManager == null) _gameManager = FindFirstObjectByType<GameManager>();
             if (targetCamera == null || indicatorContainer == null || indicatorPrefab == null) return;
+
+            if (_gameManager != null && _gameManager.CurrentState != GameState.ShiftActive)
+            {
+                HideUnusedFrom(0);
+                return;
+            }
 
             var cars = FindObjectsByType<CarStateMachine>(FindObjectsSortMode.None);
             int activeCount = 0;
@@ -52,9 +72,14 @@ namespace ValetNgebut.UI
                 PositionMarkerAtEdge(marker.rectTransform, car.transform.position);
             }
 
-            for (int i = activeCount; i < _pool.Count; i++)
+            HideUnusedFrom(activeCount);
+        }
+
+        private void HideUnusedFrom(int startIndex)
+        {
+            for (int i = startIndex; i < _pool.Count; i++)
             {
-                if (_pool[i] != null)
+                if (_pool[i] != null && _pool[i].gameObject.activeSelf)
                     _pool[i].gameObject.SetActive(false);
             }
         }
@@ -75,19 +100,21 @@ namespace ValetNgebut.UI
             Vector3 screenPos = targetCamera.WorldToScreenPoint(worldPos);
             if (screenPos.z < 0f) screenPos *= -1f;
 
+            float scaleFactor = _rootCanvas != null ? _rootCanvas.scaleFactor : 1f;
+            float pad = edgePaddingPx * scaleFactor;
+
             Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             Vector2 dir = ((Vector2)screenPos - center).normalized;
             if (dir.sqrMagnitude < 0.001f) dir = Vector2.up;
 
-            float maxX = Screen.width * 0.5f - edgePaddingPx;
-            float maxY = Screen.height * 0.5f - edgePaddingPx;
+            float maxX = Mathf.Max(20f, Screen.width * 0.5f - pad);
+            float maxY = Mathf.Max(20f, Screen.height * 0.5f - pad);
 
             float scaleX = Mathf.Abs(dir.x) > 0.001f ? maxX / Mathf.Abs(dir.x) : float.MaxValue;
             float scaleY = Mathf.Abs(dir.y) > 0.001f ? maxY / Mathf.Abs(dir.y) : float.MaxValue;
             float scale = Mathf.Min(scaleX, scaleY);
 
-            Vector2 edgeScreen = center + dir * scale;
-            rect.position = edgeScreen;
+            rect.position = center + dir * scale;
 
             float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;
             rect.rotation = Quaternion.Euler(0f, 0f, angle);

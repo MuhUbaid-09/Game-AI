@@ -28,6 +28,7 @@ public static class SetupProjectSettings
         SetLayer(layersProp, 9, "WallPillar");
         SetLayer(layersProp, 10, "PedestrianBridge");
         SetLayer(layersProp, 11, "TriggerZone");
+        SetLayer(layersProp, 12, "Guest");
 
         var sortingLayersProp = so.FindProperty("m_SortingLayers");
         string[] desiredSorting = { "Default", "Ground", "Markings", "Entities", "Vehicles", "Canopy", "WorldUI" };
@@ -74,13 +75,23 @@ public static class SetupProjectSettings
         const int wallPillar = 9;
         const int bridge = 10;
         const int triggerZone = 11;
+        const int guest = 12;
 
         // Player
-        Physics2D.IgnoreLayerCollision(player, playerCar, true); // Interaction uses child TriggerZone (layer 11)
+        Physics2D.IgnoreLayerCollision(player, playerCar, false); // Solid body collision; InteractionTrigger uses TriggerZone (layer 11)
         Physics2D.IgnoreLayerCollision(player, npcCar, false);
         Physics2D.IgnoreLayerCollision(player, wallPillar, false);
         Physics2D.IgnoreLayerCollision(player, bridge, true);
         Physics2D.IgnoreLayerCollision(player, triggerZone, false);
+        Physics2D.IgnoreLayerCollision(player, guest, false);
+
+        // Guest (blocks Player, PlayerCar, and NPCCar so nobody can walk/drive through waiting guests)
+        Physics2D.IgnoreLayerCollision(guest, playerCar, false);
+        Physics2D.IgnoreLayerCollision(guest, npcCar, false);
+        Physics2D.IgnoreLayerCollision(guest, wallPillar, true);
+        Physics2D.IgnoreLayerCollision(guest, bridge, true);
+        Physics2D.IgnoreLayerCollision(guest, triggerZone, true);
+        Physics2D.IgnoreLayerCollision(guest, guest, true);
 
         // PlayerCar
         Physics2D.IgnoreLayerCollision(playerCar, playerCar, false);

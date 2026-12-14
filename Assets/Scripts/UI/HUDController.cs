@@ -24,6 +24,22 @@ namespace ValetNgebut.UI
         [SerializeField] private Color lostStarColor = new Color(0.25f, 0.25f, 0.28f, 0.55f);
 
         private PlayerInteractor _playerInteractor;
+        private GameManager _gameManager;
+        private EconomyManager _economyManager;
+
+        private void Start()
+        {
+            _gameManager = FindFirstObjectByType<GameManager>();
+            _economyManager = FindFirstObjectByType<EconomyManager>();
+
+            if (_gameManager != null)
+                HandleGameStateChanged(_gameManager.CurrentState);
+            if (_economyManager != null)
+            {
+                HandleStarsChanged(_economyManager.Stars, 0);
+                HandleMoneyChanged(_economyManager.Money, 0);
+            }
+        }
 
         public void Configure(
             GameObject root,

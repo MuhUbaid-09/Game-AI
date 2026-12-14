@@ -14,7 +14,9 @@ namespace ValetNgebut.Entities
 
         private PlayerMovement _movement;
         private Rigidbody2D _rb;
+        private Collider2D _solidCollider;
         private Transform _seatAnchor;
+        private Vector2 _spawnPosition;
 
         public bool IsDriving { get; private set; }
         public IInteractable CurrentVehicle { get; private set; }
@@ -26,6 +28,15 @@ namespace ValetNgebut.Entities
         {
             _movement = GetComponent<PlayerMovement>();
             _rb = GetComponent<Rigidbody2D>();
+            _spawnPosition = transform.position;
+            foreach (var col in GetComponents<Collider2D>())
+            {
+                if (!col.isTrigger)
+                {
+                    _solidCollider = col;
+                    break;
+                }
+            }
         }
 
         private void OnEnable()
@@ -35,6 +46,11 @@ namespace ValetNgebut.Entities
         }
 
         private void OnDisable()
+        {
+            if (inputReader != null) inputReader.OnInteractPressed -= HandleInteractPressed;
+        }
+
+        private void OnDestroy()
         {
             if (inputReader != null) inputReader.OnInteractPressed -= HandleInteractPressed;
         }
@@ -71,6 +87,13 @@ namespace ValetNgebut.Entities
             IsDriving = true;
             CurrentVehicle = vehicle;
             _seatAnchor = seatAnchor;
+            if (_solidCollider != null) _solidCollider.enabled = false;
+            if (_rb != null)
+            {
+                _rb.linearVelocity = Vector2.zero;
+                _rb.simulated = false;
+            }
+            if (seatAnchor != null) transform.position = seatAnchor.position;
             _movement.SetControlEnabled(false);
             OnDrivingStateChanged?.Invoke(true);
             GameEvents.RaiseCameraTargetChanged(vehicle.Transform, vehicleBody);
@@ -83,12 +106,14 @@ namespace ValetNgebut.Entities
             CurrentVehicle = null;
             _seatAnchor = null;
 
+            transform.position = exitWorldPos;
             if (_rb != null)
             {
+                _rb.simulated = true;
                 _rb.position = exitWorldPos;
                 _rb.linearVelocity = Vector2.zero;
             }
-            transform.position = exitWorldPos;
+            if (_solidCollider != null) _solidCollider.enabled = true;
 
             _movement.SetControlEnabled(true);
             OnDrivingStateChanged?.Invoke(false);
@@ -96,17 +121,52 @@ namespace ValetNgebut.Entities
             GameEvents.RaiseAudioSfx("CarDoor");
         }
 
+        /// <summary>
+        /// Safely restores the player on foot at their spawn point (e.g. when transitioning shifts
+        /// and clearing active cars while the player may have been driving one).
+        /// </summary>
+        public void ForceResetToSpawn()
+        {
+            IsDriving = false;
+            CurrentVehicle = null;
+            _seatAnchor = null;
+
+            transform.position = _spawnPosition;
+            if (_rb != null)
+            {
+                _rb.simulated = true;
+                _rb.position = _spawnPosition;
+                _rb.linearVelocity = Vector2.zero;
+            }
+            if (_solidCollider != null) _solidCollider.enabled = true;
+
+            _movement?.SetControlEnabled(true);
+            OnDrivingStateChanged?.Invoke(false);
+            GameEvents.RaiseCameraTargetChanged(transform, _rb);
+        }
+
         private void HandleInteractPressed()
         {
-            if (IsDriving && CurrentVehicle != null)
+            if (this == null || !isActiveAndEnabled) return;
+
+            if (IsDriving)
             {
+                if ((CurrentVehicle as UnityEngine.Object) == null)
+                {
+                    IsDriving = false;
+                    CurrentVehicle = null;
+                    _seatAnchor = null;
+                    _movement?.SetControlEnabled(true);
+                    return;
+                }
+
                 if (CurrentVehicle.CanInteract(this))
                     CurrentVehicle.Interact(this);
                 return;
             }
 
             var target = FindNearestInteractable();
-            if (target != null && target.CanInteract(this))
+            if ((target as UnityEngine.Object) != null && target.CanInteract(this))
             {
                 target.Interact(this);
             }

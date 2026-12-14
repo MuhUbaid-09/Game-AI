@@ -50,6 +50,8 @@ namespace ValetNgebut.Input
         private void OnDestroy()
         {
             UnsubscribeCallbacks();
+            OnInteractPressed = null;
+            OnPausePressed = null;
         }
 
         public void SetInputAsset(InputActionAsset asset)
