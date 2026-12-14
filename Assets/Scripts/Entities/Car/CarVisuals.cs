@@ -15,12 +15,14 @@ namespace ValetNgebut.Entities
 
         private CarStateMachine _state;
         private CarPhysics2D _physics;
+        private CarDamageHandler _damage;
         private float _blinkTimer;
 
         private void Awake()
         {
             _state = GetComponent<CarStateMachine>();
             _physics = GetComponent<CarPhysics2D>();
+            _damage = GetComponent<CarDamageHandler>();
             if (bodyRenderer == null) bodyRenderer = GetComponentInChildren<SpriteRenderer>();
         }
 
@@ -90,6 +92,16 @@ namespace ValetNgebut.Entities
                     if (skidTrails[i] != null)
                         skidTrails[i].emitting = emit;
                 }
+            }
+
+            if (bodyRenderer != null && _state != null)
+            {
+                Color c = _state.CarColor;
+                if (_damage != null && _damage.IsCollisionImmune)
+                    c.a = Mathf.Lerp(0.55f, 1.0f, 0.5f + 0.5f * Mathf.Sin(Time.time * 24f));
+                else
+                    c.a = 1f;
+                bodyRenderer.color = c;
             }
         }
 

@@ -128,8 +128,8 @@ namespace ValetNgebut.Core
 
         public int GetNextStarRepairPrice()
         {
-            int basePrice = economyConfig != null ? economyConfig.starRepairBasePrice : 12;
-            int step = economyConfig != null ? economyConfig.starRepairPriceStep : 6;
+            int basePrice = economyConfig != null ? economyConfig.starRepairBasePrice : 18;
+            int step = economyConfig != null ? economyConfig.starRepairPriceStep : 8;
             return basePrice + Progress.starRepairPurchases * step;
         }
 

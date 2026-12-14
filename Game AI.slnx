@@ -1,11 +1,11 @@
 ﻿<Solution>
   <Project Path="ValetNgebut.Entities.csproj" />
   <Project Path="ValetNgebut.Data.csproj" />
-  <Project Path="ValetNgebut.Core.csproj" />
   <Project Path="ValetNgebut.Tests.PlayMode.csproj" />
+  <Project Path="ValetNgebut.Core.csproj" />
   <Project Path="ValetNgebut.Input.csproj" />
-  <Project Path="ValetNgebut.World.csproj" />
   <Project Path="ValetNgebut.Tests.EditMode.csproj" />
+  <Project Path="ValetNgebut.World.csproj" />
   <Project Path="ValetNgebut.UI.csproj" />
   <Project Path="ValetNgebut.Editor.csproj" />
 </Solution>

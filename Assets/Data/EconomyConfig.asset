@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ee63c119aa874049821c507bf077ab2, type: 3}
   m_Name: EconomyConfig
   m_EditorClassIdentifier: ValetNgebut.Data::ValetNgebut.Data.EconomyConfigSO
-  baseDropOffNormal: 1
-  baseDropOffVip: 2
+  baseDropOffNormal: 3
+  baseDropOffVip: 6
   bonusSlotMultiplier: 1.5
-  basePickUpNormal: 2
-  basePickUpVip: 4
+  basePickUpNormal: 7
+  basePickUpVip: 14
   critMultiplier: 1.5
-  starRepairBasePrice: 12
-  starRepairPriceStep: 6
+  starRepairBasePrice: 18
+  starRepairPriceStep: 8
   damagePerHit: 25
   lobbyFullTimerMultiplier: 1.5
   starMinMultipliers:

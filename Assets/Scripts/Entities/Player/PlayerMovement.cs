@@ -10,6 +10,7 @@ namespace ValetNgebut.Entities
         [Header("On-Foot Speeds (World Units/sec at 100 PPU)")]
         [SerializeField] private float baseWalkSpeed = 3.2f;
         [SerializeField] private float sprintMultiplier = 1.55f;
+        [SerializeField] private float knockbackImmunitySeconds = 1.2f;
 
         [Header("Dependencies")]
         [SerializeField] private GameInputReader inputReader;
@@ -18,12 +19,14 @@ namespace ValetNgebut.Entities
         private Rigidbody2D _rb;
         private bool _controlEnabled = true;
         private float _knockbackTimer;
+        private float _knockbackImmunityTimer;
         private Vector2 _knockbackVelocity;
 
         public Vector2 CurrentVelocity => _rb != null ? _rb.linearVelocity : Vector2.zero;
         public Vector2 DesiredMoveInput => (_controlEnabled && inputReader != null) ? inputReader.MoveInput : Vector2.zero;
         public bool IsSprinting { get; private set; }
         public bool ControlEnabled => _controlEnabled;
+        public bool IsKnockbackImmune => _knockbackImmunityTimer > 0f;
 
         private void Awake()
         {
@@ -57,15 +60,21 @@ namespace ValetNgebut.Entities
             }
         }
 
-        public void ApplyKnockback(Vector2 velocity, float duration)
+        public bool ApplyKnockback(Vector2 velocity, float duration)
         {
+            if (_knockbackImmunityTimer > 0f) return false;
             _knockbackVelocity = velocity;
             _knockbackTimer = Mathf.Max(_knockbackTimer, duration);
+            _knockbackImmunityTimer = knockbackImmunitySeconds;
+            return true;
         }
 
         private void FixedUpdate()
         {
             if (_rb == null) return;
+
+            if (_knockbackImmunityTimer > 0f)
+                _knockbackImmunityTimer = Mathf.Max(0f, _knockbackImmunityTimer - Time.fixedDeltaTime);
 
             if (_knockbackTimer > 0f)
             {

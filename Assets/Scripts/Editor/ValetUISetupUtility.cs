@@ -61,9 +61,39 @@ namespace ValetNgebut.Editor
             GenerateOrUpdateTMPFonts();
             AssignUpgradeIcons();
             UpgradeWorldSpacePrefabs();
+            UpgradeCarImmunityPrefabs();
             RebuildMainCanvasUI();
             AssetDatabase.SaveAssets();
             Debug.Log("[ValetUISetupUtility] Grand Hotel UI Overhaul applied successfully.");
+        }
+
+        public static void UpgradeCarImmunityPrefabs()
+        {
+            string[] carPrefabs =
+            {
+                "Assets/Prefabs/CityCar.prefab",
+                "Assets/Prefabs/SportCar.prefab",
+                "Assets/Prefabs/SUVCar.prefab"
+            };
+            foreach (string path in carPrefabs)
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                if (root == null) continue;
+                var dmg = root.GetComponent<ValetNgebut.Entities.CarDamageHandler>();
+                if (dmg != null)
+                {
+                    var so = new SerializedObject(dmg);
+                    var prop = so.FindProperty("hitCooldownSeconds");
+                    if (prop != null && prop.floatValue < 2.5f)
+                    {
+                        prop.floatValue = 2.5f;
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(dmg);
+                    }
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+            }
         }
 
         public static void GenerateOrUpdateTMPFonts()
@@ -144,7 +174,7 @@ namespace ValetNgebut.Editor
 
             fontAsset.ReadFontAssetDefinition();
             EditorUtility.SetDirty(fontAsset);
-            AssetDatabase.ImportAsset(outAssetPath);
+            AssetDatabase.SaveAssets();
             return fontAsset;
         }
 
@@ -758,6 +788,7 @@ namespace ValetNgebut.Editor
                 }
 
                 var buyBtn = CreateHotelButton("BuyBtn", cardImg.transform, btnEmerald, numFont, "$8", new Vector2(0f, -158f), new Vector2(264f, 70f), CreamInk, 26f);
+                buyBtn.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
                 var priceTxt = buyBtn.GetComponentInChildren<TextMeshProUGUI>();
 
                 var cardComp = cardImg.gameObject.AddComponent<UpgradeCardUI>();
@@ -767,16 +798,17 @@ namespace ValetNgebut.Editor
                 cards[i] = cardComp;
             }
 
-            // Star Repair Bar (between CardsRow and NextWaveButton)
+            // Star Repair Bar (single unified bar — no duplicate small StarRepairStatusPill)
             var starRepairBar = CreateSlicedImage("StarRepairBar", shopContainer, barTopHud, new Vector2(720f, 84f), Color.white, false);
             starRepairBar.rectTransform.anchoredPosition = new Vector2(0f, -212f);
-            var repairStarIcon = CreateImage("RepairStarIcon", starRepairBar.transform, starActive, new Vector2(42f, 42f), Color.white, false);
+            var repairStarIcon = CreateImage("RepairStarIcon", starRepairBar.transform, starActive, new Vector2(44f, 44f), Color.white, false);
             repairStarIcon.rectTransform.anchoredPosition = new Vector2(-296f, 2f);
-            var repairStatusTxt = CreateText("StarRepairStatus", starRepairBar.transform, numFont, "Bintang: 5/5", 24f, GoldHighlight, TextAlignmentOptions.MidlineLeft);
+            var repairStatusTxt = CreateText("StarRepairStatus", starRepairBar.transform, numFont, "Bintang: 5/5", 26f, GoldHighlight, TextAlignmentOptions.MidlineLeft);
             repairStatusTxt.textWrappingMode = TextWrappingModes.NoWrap;
             repairStatusTxt.rectTransform.anchoredPosition = new Vector2(-148f, 2f);
             repairStatusTxt.rectTransform.sizeDelta = new Vector2(220f, 44f);
-            var repairBtn = CreateHotelButton("StarRepairButton", starRepairBar.transform, btnCrimson, numFont, "+1 Bintang ($12)", new Vector2(174f, 2f), new Vector2(290f, 58f), CreamInk, 20f);
+            var repairBtn = CreateHotelButton("StarRepairButton", starRepairBar.transform, btnCrimson, numFont, "+1 Bintang ($18)", new Vector2(174f, 2f), new Vector2(290f, 58f), CreamInk, 20f);
+            repairBtn.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
             var repairPriceTxt = repairBtn.GetComponentInChildren<TextMeshProUGUI>();
             repairPriceTxt.textWrappingMode = TextWrappingModes.NoWrap;
             repairPriceTxt.enableAutoSizing = true;

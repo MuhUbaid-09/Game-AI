@@ -11,7 +11,7 @@ namespace ValetNgebut.Entities
     public class CarPhysics2D : MonoBehaviour
     {
         private const float MinSteerSpeed = 0.35f;          // Must genuinely be rolling (> 35 px/s) to steer
-        private const float MinTurningRadius = 0.85f;       // Nimble ~0.85 u turning radius for parking aisles
+        private const float MinTurningRadius = 0.72f;       // Nimble ~0.72 u turning radius for tighter parking aisles
         private const float HighSpeedUndersteerStart = 3.0f;
         private const float HighSpeedMinTurnFactor = 0.78f;
 
@@ -67,6 +67,10 @@ namespace ValetNgebut.Entities
                 IsDrifting = false;
                 IsBraking = false;
             }
+            if (!enabled)
+            {
+                GameEvents.RaiseVehicleAudioUpdated(false, 0f, false, carData != null ? carData.carType : CarType.CityCar);
+            }
         }
 
         public void SetKinematicParked(bool parked)
@@ -94,7 +98,7 @@ namespace ValetNgebut.Entities
             if (absForward <= MinSteerSpeed) return 0f;
 
             float handlingBonus = economyManager != null ? economyManager.Progress.GetHandlingBonusRatio() : 0f;
-            float effectiveRadius = MinTurningRadius / (1f + handlingBonus * 0.25f);
+            float effectiveRadius = MinTurningRadius / (1f + handlingBonus * 0.40f);
             if (handbrake) effectiveRadius *= 0.80f;
 
             // Physical Ackermann angular velocity: deg/s = (v / R) * Rad2Deg
@@ -116,6 +120,7 @@ namespace ValetNgebut.Entities
             _driverInputEnabled = false;
             IsDrifting = false;
             IsBraking = false;
+            GameEvents.RaiseVehicleAudioUpdated(false, 0f, false, carData != null ? carData.carType : CarType.CityCar);
             SetKinematicParked(true);
 
             Vector2 startPos = _rb.position;
@@ -173,7 +178,7 @@ namespace ValetNgebut.Entities
             }
             else if (throttle < -0.05f)
             {
-                float accel = forwardSpeed > 0.05f ? carData.brakeDeceleration : accelRate * 0.7f;
+                float accel = forwardSpeed > 0.05f ? carData.brakeDeceleration : accelRate * 0.90f;
                 forwardSpeed = Mathf.MoveTowards(forwardSpeed, maxRev * throttle, accel * Time.fixedDeltaTime);
                 IsBraking = true;
             }
@@ -197,6 +202,9 @@ namespace ValetNgebut.Entities
             }
 
             ApplyVelocityDecomposition(handbrake, _rainFrictionPenalty);
+
+            float speedRatio = Mathf.Clamp01(CurrentSpeed / Mathf.Max(0.1f, carData.maxForwardSpeed));
+            GameEvents.RaiseVehicleAudioUpdated(true, speedRatio, IsDrifting, carData.carType);
         }
 
         private void ApplyVelocityDecomposition(bool handbrake, float rainPenalty)

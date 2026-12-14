@@ -25,24 +25,223 @@ namespace ValetNgebut.Editor
             Debug.Log("[ApplyWaveEconomyAssetsAndScene] Wave & Economy assets and MainGame.unity Shop UI updated cleanly.");
         }
 
+        [MenuItem("ValetNgebut/Revert ParkingSlot Colliders & Fix PickUpZone")]
+        public static void RevertParkingSlotCollidersAndFixPickUpZone()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool needOpen = !activeScene.IsValid() || activeScene.path != MainScenePath;
+            Scene scene = needOpen
+                ? EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single)
+                : activeScene;
+
+            int revertedCount = 0;
+            var slots = Object.FindObjectsByType<ValetNgebut.World.ParkingSlot>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var slot in slots)
+            {
+                var box = slot.GetComponent<BoxCollider2D>();
+                if (box == null) continue;
+                if (!PrefabUtility.IsPartOfPrefabInstance(box)) continue;
+
+                var so = new SerializedObject(box);
+                var offsetProp = so.FindProperty("m_Offset");
+                var sizeProp = so.FindProperty("m_Size");
+
+                bool changed = false;
+                if (offsetProp != null && offsetProp.prefabOverride)
+                {
+                    PrefabUtility.RevertPropertyOverride(offsetProp, InteractionMode.AutomatedAction);
+                    changed = true;
+                }
+                if (sizeProp != null && sizeProp.prefabOverride)
+                {
+                    PrefabUtility.RevertPropertyOverride(sizeProp, InteractionMode.AutomatedAction);
+                    changed = true;
+                }
+                if (changed)
+                {
+                    EditorUtility.SetDirty(box);
+                    revertedCount++;
+                }
+            }
+
+            var pickUpZone = Object.FindFirstObjectByType<ValetNgebut.World.PickUpZone>(FindObjectsInactive.Include);
+            if (pickUpZone != null)
+            {
+                var box = pickUpZone.GetComponent<BoxCollider2D>();
+                if (box != null)
+                {
+                    box.offset = new Vector2(-0.35f, -1.85f);
+                    box.size = new Vector2(3.4f, 3.0f);
+                    EditorUtility.SetDirty(box);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ApplyWaveEconomyAssetsAndScene] Reverted {revertedCount} ParkingSlot BoxCollider2D overrides to original prefab & updated PickUpZone bounds.");
+        }
+
+        [MenuItem("ValetNgebut/Apply Vehicle Scale, Spawn Pacing & PickUp Exit Spline")]
+        public static void ApplyScalePacingAndPickUpSpline()
+        {
+            UpdateDataAssets();
+
+            string[] carPrefabPaths =
+            {
+                "Assets/Prefabs/CityCar.prefab",
+                "Assets/Prefabs/SportCar.prefab",
+                "Assets/Prefabs/SUVCar.prefab",
+                "Assets/Prefabs/NPCCar.prefab"
+            };
+            foreach (string path in carPrefabPaths)
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                if (root == null) continue;
+                root.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool needOpen = !activeScene.IsValid() || activeScene.path != MainScenePath;
+            Scene scene = needOpen
+                ? EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single)
+                : activeScene;
+
+            var pickUpZone = Object.FindFirstObjectByType<ValetNgebut.World.PickUpZone>(FindObjectsInactive.Include);
+            if (pickUpZone != null && pickUpZone.ExitPath != null)
+            {
+                var exitPath = pickUpZone.ExitPath;
+                var pathTf = exitPath.transform;
+                for (int i = pathTf.childCount - 1; i >= 0; i--)
+                    Object.DestroyImmediate(pathTf.GetChild(i).gameObject);
+
+                Vector2[] worldPts =
+                {
+                    new Vector2(-3.65f, 1.75f),
+                    new Vector2(-3.00f, 1.15f),
+                    new Vector2(-2.90f, 0.35f),
+                    new Vector2(-3.25f, -0.45f),
+                    new Vector2(-4.05f, -0.95f),
+                    new Vector2(-4.85f, -1.60f),
+                    new Vector2(-5.15f, -2.55f),
+                    new Vector2(-4.50f, -3.35f),
+                    new Vector2(-2.77f, -3.44f),
+                    new Vector2(-1.17f, -3.57f),
+                    new Vector2(-0.40f, -4.20f),
+                    new Vector2(-0.37f, -6.50f)
+                };
+
+                var wps = new Transform[worldPts.Length];
+                for (int i = 0; i < worldPts.Length; i++)
+                {
+                    var wpGo = new GameObject($"WP_{i}");
+                    wpGo.transform.SetParent(pathTf, false);
+                    wpGo.transform.position = worldPts[i];
+                    wps[i] = wpGo.transform;
+                }
+                exitPath.SetWaypoints(wps);
+                EditorUtility.SetDirty(exitPath);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ApplyWaveEconomyAssetsAndScene] Updated car prefab scales (0.86), spawn pacing, and PickUpExitPath roundabout spline.");
+        }
+
+        [MenuItem("ValetNgebut/Attach PrefabRowAligner to All Parking Parents")]
+        public static void AttachAlignerToAllParkingParents()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool needOpen = !activeScene.IsValid() || activeScene.path != MainScenePath;
+            Scene scene = needOpen
+                ? EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single)
+                : activeScene;
+
+            var parkingRoot = GameObject.Find("World/ParkingSlots");
+            if (parkingRoot == null)
+            {
+                Debug.LogError("[ApplyWaveEconomyAssetsAndScene] Could not find World/ParkingSlots in MainGame.unity.");
+                return;
+            }
+
+            var slotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/ParkingSlot.prefab");
+            int attachedCount = 0;
+
+            for (int i = 0; i < parkingRoot.transform.childCount; i++)
+            {
+                Transform parentTf = parkingRoot.transform.GetChild(i);
+                if (parentTf == null) continue;
+
+                var aligner = parentTf.GetComponent<ValetNgebut.World.PrefabRowAligner>();
+                if (aligner == null)
+                    aligner = parentTf.gameObject.AddComponent<ValetNgebut.World.PrefabRowAligner>();
+
+                aligner.prefab = slotPrefab;
+                int childCount = parentTf.childCount;
+                aligner.totalCount = Mathf.Max(1, childCount);
+                aligner.alignFrom = ValetNgebut.World.RowAlignment.Center;
+                aligner.namePrefix = $"Slot_{parentTf.name}_";
+
+                if (childCount > 0)
+                {
+                    Vector3 minPos = parentTf.GetChild(0).localPosition;
+                    Vector3 maxPos = minPos;
+                    Vector3 sumPos = Vector3.zero;
+                    for (int c = 0; c < childCount; c++)
+                    {
+                        Vector3 lp = parentTf.GetChild(c).localPosition;
+                        sumPos += lp;
+                        minPos = Vector3.Min(minPos, lp);
+                        maxPos = Vector3.Max(maxPos, lp);
+                    }
+
+                    Vector3 centerPos = sumPos / childCount;
+                    aligner.positionOffset = new Vector2(centerPos.x, centerPos.y);
+                    aligner.rotationZ = parentTf.GetChild(0).localEulerAngles.z;
+
+                    float spanX = maxPos.x - minPos.x;
+                    float spanY = maxPos.y - minPos.y;
+                    aligner.axis = spanX >= spanY ? ValetNgebut.World.RowAxis.Horizontal : ValetNgebut.World.RowAxis.Vertical;
+                    float span = aligner.axis == ValetNgebut.World.RowAxis.Horizontal ? spanX : spanY;
+                    aligner.spacing = childCount > 1 ? Mathf.Max(0.5f, span / (childCount - 1)) : 0.70f;
+                }
+
+                EditorUtility.SetDirty(aligner);
+                attachedCount++;
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ApplyWaveEconomyAssetsAndScene] Attached PrefabRowAligner to {attachedCount} parking parent folders.");
+        }
+
         public static void UpdateDataAssets()
         {
             // 1. EconomyConfig.asset
             var eco = AssetDatabase.LoadAssetAtPath<EconomyConfigSO>("Assets/Data/EconomyConfig.asset");
             if (eco != null)
             {
-                eco.baseDropOffNormal = 1;
-                eco.baseDropOffVip = 2;
+                eco.baseDropOffNormal = 3;
+                eco.baseDropOffVip = 6;
                 eco.bonusSlotMultiplier = 1.5f;
-                eco.basePickUpNormal = 2;
-                eco.basePickUpVip = 4;
+                eco.basePickUpNormal = 7;
+                eco.basePickUpVip = 14;
                 eco.critMultiplier = 1.5f;
-                eco.starRepairBasePrice = 12;
-                eco.starRepairPriceStep = 6;
+                eco.starRepairBasePrice = 18;
+                eco.starRepairPriceStep = 8;
                 eco.starMinMultipliers = new[] { 0f, 0.50f, 0.65f, 0.80f, 0.90f, 1.00f };
                 eco.starMaxMultipliers = new[] { 0f, 0.65f, 0.80f, 0.95f, 1.10f, 1.25f };
                 EditorUtility.SetDirty(eco);
             }
+
+            // 1b. CarData reverse speed polish
+            UpdateCarReverseSpeed("Assets/Data/CarData_CityCar.asset", 3.2f);
+            UpdateCarReverseSpeed("Assets/Data/CarData_Sport.asset", 3.6f);
+            UpdateCarReverseSpeed("Assets/Data/CarData_SUV.asset", 2.9f);
 
             // 2. ShiftConfig_1..3.asset (Waves 1..3 presets)
             var s1 = AssetDatabase.LoadAssetAtPath<ShiftConfigSO>("Assets/Data/ShiftConfig_1.asset");
@@ -52,10 +251,13 @@ namespace ValetNgebut.Editor
                 s1.shiftName = "Pagi Cerah";
                 s1.totalGuests = 5;
                 s1.rushHourTriggerRatio = 0.35f;
-                s1.spawnIntervalMin = 9f;
-                s1.spawnIntervalMax = 12f;
-                s1.allowedCarTypes = new[] { CarType.CityCar };
+                s1.spawnIntervalMin = 14f;
+                s1.spawnIntervalMax = 18f;
+                s1.allowedCarTypes = new[] { CarType.CityCar, CarType.Sport };
+                s1.allowedCarWeights = new[] { 0.80f, 0.20f };
                 s1.vipChance = 0f;
+                s1.parkedDurationMin = 28f;
+                s1.parkedDurationMax = 46f;
                 s1.dropOffPatienceSec = 30f;
                 s1.pickUpPatienceSec = 34f;
                 s1.npcTrafficActive = true;
@@ -74,10 +276,13 @@ namespace ValetNgebut.Editor
                 s2.shiftName = "Siang Ramai";
                 s2.totalGuests = 7;
                 s2.rushHourTriggerRatio = 0.35f;
-                s2.spawnIntervalMin = 7.5f;
-                s2.spawnIntervalMax = 10.5f;
+                s2.spawnIntervalMin = 12f;
+                s2.spawnIntervalMax = 16f;
                 s2.allowedCarTypes = new[] { CarType.CityCar, CarType.Sport, CarType.SUV };
+                s2.allowedCarWeights = new[] { 0.50f, 0.30f, 0.20f };
                 s2.vipChance = 0.15f;
+                s2.parkedDurationMin = 24f;
+                s2.parkedDurationMax = 40f;
                 s2.dropOffPatienceSec = 27f;
                 s2.pickUpPatienceSec = 31f;
                 s2.npcTrafficActive = true;
@@ -96,10 +301,13 @@ namespace ValetNgebut.Editor
                 s3.shiftName = "Malam Hujan & VIP";
                 s3.totalGuests = 9;
                 s3.rushHourTriggerRatio = 0.35f;
-                s3.spawnIntervalMin = 6f;
-                s3.spawnIntervalMax = 9f;
+                s3.spawnIntervalMin = 10.5f;
+                s3.spawnIntervalMax = 14.5f;
                 s3.allowedCarTypes = new[] { CarType.CityCar, CarType.Sport, CarType.SUV };
+                s3.allowedCarWeights = new[] { 0.30f, 0.35f, 0.35f };
                 s3.vipChance = 0.25f;
+                s3.parkedDurationMin = 20f;
+                s3.parkedDurationMax = 34f;
                 s3.dropOffPatienceSec = 24f;
                 s3.pickUpPatienceSec = 28f;
                 s3.npcTrafficActive = true;
@@ -117,28 +325,36 @@ namespace ValetNgebut.Editor
                 "Sepatu & Turbo Valet",
                 "Tambah kecepatan lari valet (+12%/lv) & akselerasi mobil (+6%/lv)",
                 new[] { 0.12f, 0.24f, 0.36f, 0.48f, 0.60f },
-                new[] { 8, 18, 32, 52, 78 });
+                new[] { 12, 26, 46, 72, 105 });
 
             UpdateUpgradeAsset(
                 "Assets/Data/Upgrade_Handling.asset",
                 "SIM & Ban Balap",
                 "Belok lebih tajam, tahan slip hujan & kurangi damage lecet",
                 new[] { 0.12f, 0.24f, 0.36f, 0.48f, 0.60f },
-                new[] { 10, 20, 35, 55, 80 });
+                new[] { 14, 30, 52, 80, 115 });
 
             UpdateUpgradeAsset(
                 "Assets/Data/Upgrade_Mood.asset",
                 "Senyum Ramah",
                 "Perlambat penurunan timer kesabaran tamu",
                 new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f },
-                new[] { 10, 22, 38, 60, 88 });
+                new[] { 14, 30, 54, 84, 120 });
 
             UpdateUpgradeAsset(
                 "Assets/Data/Upgrade_Tip.asset",
                 "Pesona Valet",
                 "Bonus tip pasti di Drop-Off & Pick-Up + peluang Crit 1.5x",
                 new[] { 0.25f, 0.50f, 0.75f, 1.00f, 1.30f },
-                new[] { 10, 22, 40, 65, 95 });
+                new[] { 15, 32, 58, 90, 130 });
+        }
+
+        private static void UpdateCarReverseSpeed(string path, float reverseSpeed)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<CarDataSO>(path);
+            if (data == null) return;
+            data.maxReverseSpeed = reverseSpeed;
+            EditorUtility.SetDirty(data);
         }
 
         private static void UpdateUpgradeAsset(string path, string title, string desc, float[] bonuses, int[] prices)
@@ -196,9 +412,26 @@ namespace ValetNgebut.Editor
             foreach (var tf in shopUi.GetComponentsInChildren<Transform>(true))
             {
                 if (tf == null) continue;
-                if ((tf.name == "RestoreStarButton" || tf.name == "StarRepairStatusPill") && tf.parent != shopContainer)
+                if (tf.name == "StarRepairStatusPill" || (tf.name == "RestoreStarButton" && tf.parent != shopContainer))
                 {
                     Object.DestroyImmediate(tf.gameObject);
+                }
+            }
+
+            // Prefer the styled StarRepairBar if present; never spawn a second duplicate pill over it
+            Transform starRepairBar = shopContainer.Find("StarRepairBar");
+            if (starRepairBar != null)
+            {
+                var barBtn = starRepairBar.Find("StarRepairButton")?.GetComponent<Button>();
+                var barPrice = barBtn != null ? barBtn.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+                var barStatus = starRepairBar.Find("StarRepairStatus")?.GetComponent<TextMeshProUGUI>();
+                if (barBtn != null && barStatus != null)
+                {
+                    shopUi.ConfigureStarRepair(barBtn, barPrice, barStatus);
+                    EditorUtility.SetDirty(shopUi);
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    EditorSceneManager.SaveScene(scene);
+                    return;
                 }
             }
 
@@ -346,8 +579,8 @@ namespace ValetNgebut.Editor
                 var trackGo = new GameObject($"PipTrack_{p}", typeof(RectTransform), typeof(Image));
                 trackGo.transform.SetParent(cardTf, false);
                 var trackRt = trackGo.GetComponent<RectTransform>();
-                trackRt.anchoredPosition = new Vector2(-116f + p * 58f, -86f);
-                trackRt.sizeDelta = new Vector2(52f, 20f);
+                trackRt.anchoredPosition = new Vector2(-124f + p * 62f, -86f);
+                trackRt.sizeDelta = new Vector2(58f, 34f);
                 var trackImg = trackGo.GetComponent<Image>();
                 trackImg.sprite = trackSprite;
                 trackImg.type = Image.Type.Sliced;
@@ -357,7 +590,7 @@ namespace ValetNgebut.Editor
                 fillGo.transform.SetParent(trackGo.transform, false);
                 var fillRt = fillGo.GetComponent<RectTransform>();
                 fillRt.anchoredPosition = Vector2.zero;
-                fillRt.sizeDelta = new Vector2(44f, 14f);
+                fillRt.sizeDelta = new Vector2(50f, 28f);
                 var fillImg = fillGo.GetComponent<Image>();
                 fillImg.sprite = fillSprite;
                 fillImg.type = Image.Type.Sliced;

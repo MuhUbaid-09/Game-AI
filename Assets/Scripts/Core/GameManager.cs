@@ -154,12 +154,15 @@ namespace ValetNgebut.Core
             cfg.shiftName = isRainy ? $"Wave {waveNumber} — Hujan Deras" : $"Wave {waveNumber} — Jam Sibuk";
             cfg.totalGuests = 5 + (waveNumber - 1) * 2;
             cfg.rushHourTriggerRatio = 0.35f;
-            cfg.spawnIntervalMin = Mathf.Max(3.2f, 9.0f - (waveNumber - 1) * 0.65f);
-            cfg.spawnIntervalMax = cfg.spawnIntervalMin + 2.5f;
-            cfg.allowedCarTypes = waveNumber <= 1
-                ? new[] { CarType.CityCar }
-                : new[] { CarType.CityCar, CarType.Sport, CarType.SUV };
+            cfg.spawnIntervalMin = Mathf.Max(6.5f, 14.0f - (waveNumber - 1) * 0.9f);
+            cfg.spawnIntervalMax = cfg.spawnIntervalMin + 3.5f;
+            cfg.allowedCarTypes = new[] { CarType.CityCar, CarType.Sport, CarType.SUV };
+            float cityWeight = Mathf.Max(0.15f, 0.55f - (waveNumber - 1) * 0.07f);
+            float hardWeight = (1f - cityWeight) * 0.5f;
+            cfg.allowedCarWeights = new[] { cityWeight, hardWeight, hardWeight };
             cfg.vipChance = waveNumber <= 1 ? 0f : Mathf.Clamp(0.05f + (waveNumber - 1) * 0.06f, 0f, 0.50f);
+            cfg.parkedDurationMin = Mathf.Max(12f, 28f - (waveNumber - 1) * 2.0f);
+            cfg.parkedDurationMax = Mathf.Max(20f, 46f - (waveNumber - 1) * 2.8f);
             cfg.dropOffPatienceSec = Mathf.Max(18f, 30f - (waveNumber - 1) * 1.0f);
             cfg.pickUpPatienceSec = Mathf.Max(20f, 34f - (waveNumber - 1) * 1.0f);
             cfg.npcTrafficActive = true;

@@ -22,7 +22,7 @@ namespace ValetNgebut.Tests.EditMode
             _speedUpgrade = ScriptableObject.CreateInstance<UpgradeDataSO>();
             _speedUpgrade.upgradeType = UpgradeType.Speed;
             _speedUpgrade.levelBonuses = new[] { 0.12f, 0.24f, 0.36f, 0.48f, 0.60f };
-            _speedUpgrade.levelPrices = new[] { 8, 18, 32, 52, 78 };
+            _speedUpgrade.levelPrices = new[] { 12, 26, 46, 72, 105 };
 
             _economy.Configure(_ecoConfig, new[] { _speedUpgrade });
             _economy.ResetForNewGame();
@@ -55,26 +55,26 @@ namespace ValetNgebut.Tests.EditMode
         [Test]
         public void TryPurchaseUpgrade_SupportsFiveLevels_AndScalesFootAndCarSpeed()
         {
-            // Insufficient money initially ($0 < $8)
+            // Insufficient money initially ($0 < $12)
             Assert.IsFalse(_economy.TryPurchaseUpgrade(_speedUpgrade));
             Assert.AreEqual(0, _economy.Progress.GetUpgradeLevel(UpgradeType.Speed));
 
-            // Earn money via VIP Pick-Up tips ($4 each at roll 0) until >= $188 (8+18+32+52+78)
-            for (int i = 0; i < 48; i++)
+            // Earn money via VIP Pick-Up tips ($14 each at roll 0) until >= $261 (12+26+46+72+105)
+            for (int i = 0; i < 19; i++)
             {
-                _economy.AwardPickUpTip(GuestType.VIP, 100f, Vector3.zero, 0f, false); // +$4 each = $192
+                _economy.AwardPickUpTip(GuestType.VIP, 100f, Vector3.zero, 0f, false); // +$14 each = $266
             }
 
-            Assert.AreEqual(192, _economy.Money);
-            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 1 (-$8)
-            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 2 (-$18)
-            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 3 (-$32)
-            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 4 (-$52)
-            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 5 (-$78)
+            Assert.AreEqual(266, _economy.Money);
+            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 1 (-$12)
+            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 2 (-$26)
+            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 3 (-$46)
+            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 4 (-$72)
+            Assert.IsTrue(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Lv 5 (-$105)
             Assert.IsFalse(_economy.TryPurchaseUpgrade(_speedUpgrade)); // Already max Lv 5
 
             Assert.AreEqual(5, _economy.Progress.GetUpgradeLevel(UpgradeType.Speed));
-            Assert.AreEqual(4, _economy.Money);
+            Assert.AreEqual(5, _economy.Money);
             Assert.AreEqual(1.60f, _economy.Progress.GetSpeedMultiplier(), 0.001f);
             Assert.AreEqual(1.30f, _economy.Progress.GetCarSpeedMultiplier(), 0.001f);
         }
@@ -86,19 +86,19 @@ namespace ValetNgebut.Tests.EditMode
             _economy.DeductStar("Mistake 2", Vector3.zero);
             Assert.AreEqual(3, _economy.Stars);
 
-            // Earn $32 (enough for 1st repair $12 and 2nd repair $18)
-            for (int i = 0; i < 16; i++)
-                _economy.AwardDropOffTip(GuestType.VIP, false, Vector3.zero); // +$2 each = $32
-
-            Assert.AreEqual(12, _economy.GetNextStarRepairPrice());
-            Assert.IsTrue(_economy.TryPurchaseStarRepair());
-            Assert.AreEqual(4, _economy.Stars);
-            Assert.AreEqual(20, _economy.Money);
+            // Earn $48 (enough for 1st repair $18 and 2nd repair $26)
+            for (int i = 0; i < 8; i++)
+                _economy.AwardDropOffTip(GuestType.VIP, false, Vector3.zero); // +$6 each = $48
 
             Assert.AreEqual(18, _economy.GetNextStarRepairPrice());
             Assert.IsTrue(_economy.TryPurchaseStarRepair());
+            Assert.AreEqual(4, _economy.Stars);
+            Assert.AreEqual(30, _economy.Money);
+
+            Assert.AreEqual(26, _economy.GetNextStarRepairPrice());
+            Assert.IsTrue(_economy.TryPurchaseStarRepair());
             Assert.AreEqual(5, _economy.Stars);
-            Assert.AreEqual(2, _economy.Money);
+            Assert.AreEqual(4, _economy.Money);
 
             // Cannot purchase when already at 5 stars
             Assert.IsFalse(_economy.CanPurchaseStarRepair());

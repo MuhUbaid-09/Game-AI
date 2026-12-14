@@ -124,6 +124,7 @@ namespace ValetNgebut.Entities
             interactor.EnterVehicle(seatAnchor != null ? seatAnchor : transform, this, _rb);
             _physics.SetKinematicParked(false);
             _physics.SetDriverInputEnabled(true);
+            _damage?.GrantCollisionImmunity(1.0f);
         }
 
         private void HandleExitCar(PlayerInteractor interactor)

@@ -687,7 +687,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.04, y: 1.04, z: 1}
+  m_LocalScale: {x: 0.86, y: 0.86, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3399248704188654909}
@@ -836,8 +836,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: ValetNgebut.Entities::ValetNgebut.Entities.CarDamageHandler
   maxHealth: 100
   baseHitDamage: 25
-  hitCooldownSeconds: 0.5
+  hitCooldownSeconds: 2.5
   minImpactSpeed: 0.45
+  heavyCrashSpeedThreshold: 2.8
   crashParticles: {fileID: 0}
 --- !u!114 &2750056957404075572
 MonoBehaviour:

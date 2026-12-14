@@ -24,7 +24,9 @@ namespace ValetNgebut.Entities
         private EconomyManager _economy;
 
         private Vector2 _moveDirection = Vector2.down;
+        private float _laneX;
         private float _blockedByPlayerTimer;
+        private float _blockedByNonPlayerTimer;
         private float _honkTimer;
         private bool _angryTriggeredForCurrentBlock;
 
@@ -46,12 +48,14 @@ namespace ValetNgebut.Entities
             _rb = GetComponent<Rigidbody2D>();
             _selfCollider = GetComponent<Collider2D>();
             _rb.gravityScale = 0f;
+            _rb.mass = 25f;
             _rb.freezeRotation = true;
         }
 
         public void Initialize(Vector2 direction, float speed, ArenaBounds bounds, EconomyManager economy)
         {
             _moveDirection = direction.normalized;
+            _laneX = transform.position.x;
             cruiseSpeed = speed;
             _arenaBounds = bounds;
             _economy = economy;
@@ -73,6 +77,7 @@ namespace ValetNgebut.Entities
 
                 if (blockedByPlayerCar)
                 {
+                    _blockedByNonPlayerTimer = 0f;
                     _blockedByPlayerTimer += Time.fixedDeltaTime;
                     _honkTimer -= Time.fixedDeltaTime;
                     if (_honkTimer <= 0f)
@@ -92,14 +97,25 @@ namespace ValetNgebut.Entities
                         }
                     }
                 }
+                else
+                {
+                    // If stuck behind another NPC or AI car for too long (> 4s), glide forward to clear road jam
+                    _blockedByNonPlayerTimer += Time.fixedDeltaTime;
+                    if (_blockedByNonPlayerTimer > 4.0f)
+                    {
+                        _rb.linearVelocity = _moveDirection * (cruiseSpeed * 0.6f);
+                    }
+                }
             }
             else
             {
                 CurrentState = NPCState.Cruising;
                 _blockedByPlayerTimer = 0f;
+                _blockedByNonPlayerTimer = 0f;
                 _honkTimer = 0f;
                 _angryTriggeredForCurrentBlock = false;
-                _rb.linearVelocity = _moveDirection * cruiseSpeed;
+                float xCorrection = Mathf.Clamp((_laneX - _rb.position.x) * 3.0f, -1.2f, 1.2f);
+                _rb.linearVelocity = new Vector2(xCorrection, _moveDirection.y * cruiseSpeed);
             }
 
             if (_arenaBounds != null && _arenaBounds.IsOutsideBounds(transform.position, 2.2f))
@@ -120,7 +136,9 @@ namespace ValetNgebut.Entities
             if (npcCarLayer >= 0) mask |= (1 << npcCarLayer);
             if (mask == 0) mask = ~0;
 
-            RaycastHit2D[] hits = Physics2D.RaycastAll(transform.position, _moveDirection, rayDistance, mask);
+            Vector2 origin = (Vector2)transform.position + _moveDirection * 0.30f;
+            float angle = Mathf.Atan2(_moveDirection.y, _moveDirection.x) * Mathf.Rad2Deg - 90f;
+            RaycastHit2D[] hits = Physics2D.BoxCastAll(origin, new Vector2(0.54f, 0.24f), angle, _moveDirection, rayDistance, mask);
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider2D hitCol = hits[i].collider;
@@ -153,7 +171,7 @@ namespace ValetNgebut.Entities
                 Vector2 pushDir = ((Vector2)playerMove.transform.position - (Vector2)transform.position).normalized;
                 if (pushDir.sqrMagnitude < 0.01f) pushDir = Vector2.right;
                 playerMove.ApplyKnockback(pushDir * playerKnockbackSpeed, 0.35f);
-                GameEvents.RaiseAudioSfx("Crash");
+                GameEvents.RaiseAudioSfx("CrashLight");
             }
         }
     }

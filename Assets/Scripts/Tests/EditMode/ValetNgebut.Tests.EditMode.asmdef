@@ -5,6 +5,7 @@
         "ValetNgebut.Data",
         "ValetNgebut.Core",
         "ValetNgebut.World",
+        "ValetNgebut.Entities",
         "ValetNgebut.UI",
         "Unity.TextMeshPro",
         "UnityEngine.UI",

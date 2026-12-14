@@ -131,7 +131,7 @@ namespace ValetNgebut.Tests.PlayMode
             Assert.AreEqual(messyPos.x, carGo.transform.position.x, 0.01f, "Parked car must keep its messy X offset without snapping.");
             Assert.AreEqual(messyPos.y, carGo.transform.position.y, 0.01f, "Parked car must keep its messy Y offset without snapping.");
             Assert.Less(Mathf.Abs(Mathf.DeltaAngle(messyRot, carGo.transform.eulerAngles.z)), 0.5f, "Parked car must keep its messy crooked angle without snapping.");
-            Assert.AreEqual(2, _economy.Money, "Bonus slot Drop-Off ($1 * 1.5) should award $2.");
+            Assert.AreEqual(5, _economy.Money, "Bonus slot Drop-Off ($3 * 1.5 -> 5) should award $5.");
 
             // 3. Wait for parked duration -> RequestedPickUp
             yield return new WaitForSeconds(0.25f);
@@ -148,7 +148,7 @@ namespace ValetNgebut.Tests.PlayMode
 
             interact.Interact(_playerInteractor);
             Assert.AreEqual(CarState.Leaving, sm.CurrentState);
-            Assert.GreaterOrEqual(_economy.Money, 4, "Pick-Up at 5 stars should award $2-$3 on top of $2.");
+            Assert.GreaterOrEqual(_economy.Money, 12, "Pick-Up at 5 stars should award $7-$9 on top of $5.");
         }
 
         [UnityTest]
@@ -712,6 +712,7 @@ namespace ValetNgebut.Tests.PlayMode
 
             var guestGo = new GameObject("GuestRQ");
             guestGo.transform.SetParent(_root.transform);
+            var guestSr = guestGo.AddComponent<SpriteRenderer>();
             var guest = guestGo.AddComponent<GuestController>();
             guest.Initialize(sm, _economy, _lobby, 20f, 0.12f);
 
@@ -720,12 +721,14 @@ namespace ValetNgebut.Tests.PlayMode
 
             Assert.IsFalse(_slot.IsOccupied, "Parking slot must be released immediately on PickUp rage-quit.");
             Assert.AreEqual(CarState.Leaving, sm.CurrentState, "Rage-quit PickUp car must leave immediately instead of getting stuck in AbandonedLocked.");
+            Assert.IsTrue(guestGo != null && guestSr.enabled, "Angry PickUp guest must wait for their car to arrive before leaving.");
 
-            // Wait for car to drive out of parking lot and destroy itself
+            // Wait for car to pick up guest, drive off the map, and destroy both cleanly
             for (int i = 0; i < 600 && carGo != null; i++)
                 yield return new WaitForFixedUpdate();
 
             Assert.IsTrue(carGo == null, "Rage-quit PickUp car must drive off the map and destroy itself cleanly.");
+            Assert.IsTrue(guestGo == null, "Rage-quit PickUp guest must board and despawn once their car arrives.");
         }
 
         [UnityTest]

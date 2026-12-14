@@ -19,7 +19,7 @@ MonoBehaviour:
   heightPx: 105
   colliderSizeWorld: {x: 0.5, y: 1}
   maxForwardSpeed: 5.6
-  maxReverseSpeed: 2.5
+  maxReverseSpeed: 3.2
   acceleration: 9.5
   brakeDeceleration: 12.5
   turnSpeedDeg: 170

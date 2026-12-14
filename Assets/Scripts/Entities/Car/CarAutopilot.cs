@@ -133,14 +133,47 @@ namespace ValetNgebut.Entities
         }
 
         /// <summary>
-        /// Customer Pick-Up exit AI: if facing away from exitPath[0], loops smoothly around a clean spline
-        /// before joining the exit highway without snapping.
+        /// Customer Pick-Up exit AI: if given a full custom roundabout spline (7+ waypoints),
+        /// joins the nearest forward point along it smoothly; otherwise uses legacy roundabout loop.
         /// </summary>
         public void FollowExitSmart(WaypointPath exitPath, Action onCompleted)
         {
             if (exitPath == null || exitPath.Count == 0)
             {
                 FollowPath(exitPath, null, onCompleted);
+                return;
+            }
+
+            if (exitPath.Count >= 7)
+            {
+                BeginRoute(null, null, onCompleted);
+                Vector2 startPos = transform.position;
+                int bestIdx = 0;
+                float bestScore = float.MaxValue;
+                for (int i = 0; i < exitPath.Count - 2; i++)
+                {
+                    Vector2 wp = exitPath.GetPoint(i);
+                    float d = Vector2.Distance(startPos, wp);
+                    Vector2 segDir = (exitPath.GetPoint(i + 1) - wp).normalized;
+                    Vector2 toWp = (wp - startPos);
+                    // Prefer waypoints slightly ahead along the path rather than behind the car
+                    float behindPenalty = (toWp.sqrMagnitude > 0.04f && Vector2.Dot(toWp.normalized, segDir) < -0.25f) ? 2.5f : 0f;
+                    float score = d + behindPenalty;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestIdx = i;
+                    }
+                }
+
+                var customCtrl = new List<Vector2> { startPos };
+                for (int i = bestIdx; i < exitPath.Count; i++)
+                {
+                    Vector2 wp = exitPath.GetPoint(i);
+                    if (Vector2.Distance(customCtrl[customCtrl.Count - 1], wp) > 0.15f)
+                        customCtrl.Add(wp);
+                }
+                BuildCatmullRomRoute(customCtrl);
                 return;
             }
 
@@ -214,6 +247,43 @@ namespace ValetNgebut.Entities
                 new Vector2(-0.37f, useTopAisle ? 2.40f : -4.40f),
                 new Vector2(-0.37f, -6.50f)
             };
+
+            BuildCatmullRomRoute(control);
+        }
+
+        /// <summary>
+        /// Drives a parked car from the parking lot to the waiting Pick-Up guest first,
+        /// invokes onArrivedAtGuest (guest boards), and then exits via exitPath or parking lot exit.
+        /// </summary>
+        public void FollowParkingLotToGuestAndExit(Vector2 guestWorldPos, WaypointPath exitPath, Action onArrivedAtGuest, Action onCompleted)
+        {
+            Vector2 pickupStopPos = guestWorldPos + new Vector2(-0.65f, 0f);
+            Action onReachedGuest = () =>
+            {
+                onArrivedAtGuest?.Invoke();
+                if (exitPath != null && exitPath.Count > 0)
+                    FollowExitSmart(exitPath, onCompleted);
+                else
+                    FollowParkingLotExit(onCompleted);
+            };
+
+            BeginRoute(null, null, onReachedGuest);
+
+            Vector2 start = transform.position;
+            bool useTopAisle = start.y >= 0.0f;
+            float aisleY = useTopAisle ? 2.95f : -3.20f;
+            float connectorY = useTopAisle ? 3.45f : -3.05f;
+
+            var control = new List<Vector2> { start };
+            if (start.x > 1.5f)
+            {
+                control.Add(new Vector2(Mathf.Clamp(start.x, 2.5f, 7.6f), aisleY));
+                control.Add(new Vector2(1.45f, connectorY));
+                control.Add(new Vector2(-0.10f, connectorY));
+            }
+
+            control.Add(new Vector2(-2.10f, useTopAisle ? 2.65f : -2.20f));
+            control.Add(pickupStopPos);
 
             BuildCatmullRomRoute(control);
         }
@@ -297,11 +367,19 @@ namespace ValetNgebut.Entities
 
             bool blocked = HasObstacleAhead(sensorDir, out Collider2D blockingCol);
 
-            // Anti-deadlock for exiting cars: if jammed behind a vehicle for > timeout, ignore collision with that vehicle and glide out cleanly
-            if (blocked && _finalTarget == null)
+            // Anti-deadlock: exiting cars unblock against vehicles or Player; incoming/queueing cars unblock against NPCCar or Leaving cars
+            int npcLayer = LayerMask.NameToLayer("NPCCar");
+            int playerLayer = LayerMask.NameToLayer("Player");
+            bool blockedByNpc = blockingCol != null && npcLayer >= 0 && blockingCol.gameObject.layer == npcLayer;
+            bool blockedByPlayer = blockingCol != null && playerLayer >= 0 && blockingCol.gameObject.layer == playerLayer;
+            var blockerSm = blockingCol != null ? blockingCol.GetComponentInParent<CarStateMachine>() : null;
+            bool blockedByLeaving = blockerSm != null && blockerSm.CurrentState == ValetNgebut.Data.CarState.Leaving;
+            bool canAntiDeadlock = _finalTarget == null || blockedByNpc || blockedByLeaving;
+            if (blocked && canAntiDeadlock)
             {
                 _blockedTimer += Time.fixedDeltaTime;
-                if (_blockedTimer >= exitUnblockTimeoutSec && blockingCol != null && _selfCollider != null && IsVehicleCollider(blockingCol))
+                float timeout = (blockedByNpc || blockedByLeaving) ? Mathf.Min(exitUnblockTimeoutSec, 0.9f) : exitUnblockTimeoutSec;
+                if (_blockedTimer >= timeout && blockingCol != null && _selfCollider != null && (IsVehicleCollider(blockingCol) || blockedByPlayer))
                 {
                     Physics2D.IgnoreCollision(_selfCollider, blockingCol, true);
                     _ignoredExitColliders.Add(blockingCol);

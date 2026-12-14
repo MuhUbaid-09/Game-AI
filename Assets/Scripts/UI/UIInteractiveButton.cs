@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using ValetNgebut.Core;
 
 namespace ValetNgebut.UI
 {
@@ -14,6 +15,7 @@ namespace ValetNgebut.UI
         IPointerExitHandler,
         IPointerDownHandler,
         IPointerUpHandler,
+        IPointerClickHandler,
         ISelectHandler,
         IDeselectHandler
     {
@@ -27,6 +29,9 @@ namespace ValetNgebut.UI
         [SerializeField] private UnityEngine.UI.Graphic targetGraphic;
         [SerializeField] private Color hoverTintMultiplier = new Color(1.09f, 1.05f, 0.96f, 1f);
         [SerializeField] private Color disabledTintMultiplier = new Color(0.62f, 0.62f, 0.66f, 0.78f);
+
+        [Header("Audio")]
+        [SerializeField] private bool playErrorSoundWhenDisabled;
 
         private UnityEngine.UI.Button _button;
         private RectTransform _rectTransform;
@@ -92,6 +97,11 @@ namespace ValetNgebut.UI
         {
             if (_rectTransform != null)
                 _baseAnchoredPos = _rectTransform.anchoredPosition - new Vector2(0f, _currentLiftY);
+        }
+
+        public void SetPlayErrorWhenDisabled(bool enabled)
+        {
+            playErrorSoundWhenDisabled = enabled;
         }
 
         private void Update()
@@ -183,6 +193,14 @@ namespace ValetNgebut.UI
                 _isPressed = false;
                 if (_button != null && _button.interactable)
                     _bounceVelocity = 2.4f;
+            }
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (playErrorSoundWhenDisabled && _button != null && !_button.interactable)
+            {
+                GameEvents.RaiseAudioSfx("UIError");
             }
         }
 

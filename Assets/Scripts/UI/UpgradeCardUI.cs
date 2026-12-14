@@ -26,7 +26,10 @@ namespace ValetNgebut.UI
         private void Awake()
         {
             if (buyButton != null)
+            {
                 buyButton.onClick.AddListener(HandleBuyClicked);
+                buyButton.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
+            }
         }
 
         public void Configure(TextMeshProUGUI title, TextMeshProUGUI desc, TextMeshProUGUI level, TextMeshProUGUI price, UnityEngine.UI.Button btn)
@@ -37,7 +40,11 @@ namespace ValetNgebut.UI
             priceText = price;
             if (buyButton != null) buyButton.onClick.RemoveListener(HandleBuyClicked);
             buyButton = btn;
-            if (buyButton != null) buyButton.onClick.AddListener(HandleBuyClicked);
+            if (buyButton != null)
+            {
+                buyButton.onClick.AddListener(HandleBuyClicked);
+                buyButton.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
+            }
         }
 
         public void ConfigureVisuals(UnityEngine.UI.Image icon, UnityEngine.UI.Image[] pips, Color filledCol, Color emptyCol)

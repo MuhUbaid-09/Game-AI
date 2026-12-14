@@ -12,6 +12,7 @@ namespace ValetNgebut.Entities
         [SerializeField] private float baseHitDamage = 25f;
         [SerializeField] private float hitCooldownSeconds = 0.5f;
         [SerializeField] private float minImpactSpeed = 0.45f;
+        [SerializeField] private float heavyCrashSpeedThreshold = 2.8f;
         [SerializeField] private ParticleSystem crashParticles;
 
         private CarStateMachine _stateMachine;
@@ -21,6 +22,8 @@ namespace ValetNgebut.Entities
 
         public float CurrentHealth { get; private set; }
         public float HitCooldownSeconds => hitCooldownSeconds;
+        public float CollisionImmunityRemaining => Mathf.Max(0f, _cooldownTimer);
+        public bool IsCollisionImmune => _cooldownTimer > 0f;
 
         public event Action<float> OnDamaged;
         public event Action OnTotaled;
@@ -48,6 +51,17 @@ namespace ValetNgebut.Entities
             _totaledPenaltyApplied = false;
         }
 
+        public void GrantCollisionImmunity(float durationSeconds)
+        {
+            if (durationSeconds > _cooldownTimer)
+                _cooldownTimer = durationSeconds;
+        }
+
+        public void SetHitCooldownForTest(float seconds)
+        {
+            hitCooldownSeconds = Mathf.Max(0f, seconds);
+        }
+
         private void Update()
         {
             if (_cooldownTimer > 0f)
@@ -60,12 +74,13 @@ namespace ValetNgebut.Entities
             var s = _stateMachine.CurrentState;
             if (s != CarState.DrivenToPark && s != CarState.DrivenToPickUp) return;
 
-            if (collision.relativeVelocity.magnitude < minImpactSpeed) return;
+            float impactSpeed = collision.relativeVelocity.magnitude;
+            if (impactSpeed < minImpactSpeed) return;
 
-            ApplyCollisionHit(collision.gameObject.layer);
+            ApplyCollisionHit(collision.gameObject.layer, impactSpeed);
         }
 
-        public bool ApplyCollisionHit(int otherLayer)
+        public bool ApplyCollisionHit(int otherLayer, float impactSpeed = -1f)
         {
             if (_cooldownTimer > 0f) return false;
 
@@ -84,7 +99,8 @@ namespace ValetNgebut.Entities
 
             GameEvents.RaiseCarDamaged(CurrentHealth, actualDamage, transform.position);
             GameEvents.RaiseCameraShake(0.12f, 0.18f);
-            GameEvents.RaiseAudioSfx("Crash");
+            bool isHeavy = CurrentHealth <= 0f || impactSpeed >= heavyCrashSpeedThreshold;
+            GameEvents.RaiseAudioSfx(isHeavy ? "CrashHeavy" : "CrashLight");
             if (crashParticles != null) crashParticles.Play();
 
             if (CurrentHealth <= 0f && !_totaledPenaltyApplied)

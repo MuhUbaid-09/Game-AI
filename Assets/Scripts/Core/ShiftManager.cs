@@ -38,12 +38,13 @@ namespace ValetNgebut.Core
             IsShiftRunning = true;
             IsRushHour = false;
             _hasSpawnedFirstCar = false;
-            _guestSpawnTimer = 1.0f; // First guest arrives quickly after wave start
+            _guestSpawnTimer = 1.5f; // First guest arrives promptly after wave start
             _npcSpawnTimer = config != null && config.npcTrafficActive ? 1.5f : 999f;
 
             GameEvents.RaiseShiftStarted(ActiveShift);
             GameEvents.RaiseWaveProgressUpdated(ResolvedGuests, TotalGuestsInWave, ActiveGuests);
             GameEvents.RaiseShiftTimerUpdated(RemainingTime, ActiveShift != null ? ActiveShift.durationSec : 150f);
+            GameEvents.RaiseAudioSfx("ShiftStartBell");
         }
 
         public void StopShift()
@@ -58,7 +59,7 @@ namespace ValetNgebut.Core
 
             int remainingToSpawn = Mathf.Max(0, TotalGuestsInWave - SpawnedGuests);
             int rushThreshold = Mathf.Max(1, Mathf.CeilToInt(TotalGuestsInWave * ActiveShift.rushHourTriggerRatio));
-            if (!IsRushHour && TotalGuestsInWave > 1 && remainingToSpawn > 0 && remainingToSpawn <= rushThreshold)
+            if (!IsRushHour && TotalGuestsInWave >= 7 && ActiveGuests >= 2 && remainingToSpawn > 0 && remainingToSpawn <= rushThreshold)
             {
                 IsRushHour = true;
                 GameEvents.RaiseRushHourStarted();
@@ -113,21 +114,46 @@ namespace ValetNgebut.Core
             _guestSpawnTimer -= dt;
             if (_guestSpawnTimer > 0f) return;
 
-            var allowed = ActiveShift.allowedCarTypes;
-            CarType carType = (allowed != null && allowed.Length > 0)
-                ? allowed[UnityEngine.Random.Range(0, allowed.Length)]
-                : CarType.CityCar;
+            CarType carType = PickWeightedCarType(ActiveShift.allowedCarTypes, ActiveShift.allowedCarWeights);
 
             GuestType guestType = UnityEngine.Random.value < ActiveShift.vipChance
                 ? GuestType.VIP
                 : GuestType.Normal;
 
-            float speedUp = IsRushHour ? 0.78f : 1.0f;
+            float speedUp = IsRushHour ? 0.85f : 1.0f;
             float interval = UnityEngine.Random.Range(ActiveShift.spawnIntervalMin, ActiveShift.spawnIntervalMax) * speedUp;
-            _guestSpawnTimer = _hasSpawnedFirstCar ? Mathf.Max(2.5f, interval) : interval;
+            _guestSpawnTimer = _hasSpawnedFirstCar ? Mathf.Max(5.0f, interval) : interval;
             _hasSpawnedFirstCar = true;
 
             OnSpawnGuestCarRequested?.Invoke(carType, guestType);
+        }
+
+        private static CarType PickWeightedCarType(CarType[] allowed, float[] weights)
+        {
+            if (allowed == null || allowed.Length == 0)
+                return CarType.CityCar;
+
+            if (weights != null && weights.Length == allowed.Length)
+            {
+                float totalWeight = 0f;
+                for (int i = 0; i < weights.Length; i++)
+                    totalWeight += Mathf.Max(0f, weights[i]);
+
+                if (totalWeight > 0.001f)
+                {
+                    float roll = UnityEngine.Random.value * totalWeight;
+                    float accum = 0f;
+                    for (int i = 0; i < allowed.Length; i++)
+                    {
+                        accum += Mathf.Max(0f, weights[i]);
+                        if (roll <= accum)
+                            return allowed[i];
+                    }
+                    return allowed[allowed.Length - 1];
+                }
+            }
+
+            return allowed[UnityEngine.Random.Range(0, allowed.Length)];
         }
 
         private void UpdateNPCSpawning(float dt)

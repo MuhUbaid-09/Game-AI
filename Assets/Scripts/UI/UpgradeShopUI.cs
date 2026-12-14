@@ -27,7 +27,10 @@ namespace ValetNgebut.UI
             if (nextShiftButton != null)
                 nextShiftButton.onClick.AddListener(HandleNextShiftClicked);
             if (starRepairButton != null)
+            {
                 starRepairButton.onClick.AddListener(HandleStarRepairClicked);
+                starRepairButton.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
+            }
         }
 
         private void OnEnable()
@@ -68,7 +71,11 @@ namespace ValetNgebut.UI
             starRepairButton = repairBtn;
             starRepairPriceText = priceLabel;
             starRepairStatusText = statusLabel;
-            if (starRepairButton != null) starRepairButton.onClick.AddListener(HandleStarRepairClicked);
+            if (starRepairButton != null)
+            {
+                starRepairButton.onClick.AddListener(HandleStarRepairClicked);
+                starRepairButton.GetComponent<UIInteractiveButton>()?.SetPlayErrorWhenDisabled(true);
+            }
         }
 
         private void HandleGameStateChanged(GameState state)
@@ -135,6 +142,10 @@ namespace ValetNgebut.UI
             {
                 RefreshUI();
             }
+            else
+            {
+                GameEvents.RaiseAudioSfx("UIError");
+            }
         }
 
         private void HandleStarRepairClicked()
@@ -142,6 +153,10 @@ namespace ValetNgebut.UI
             if (economyManager != null && economyManager.TryPurchaseStarRepair())
             {
                 RefreshUI();
+            }
+            else
+            {
+                GameEvents.RaiseAudioSfx("UIError");
             }
         }
 

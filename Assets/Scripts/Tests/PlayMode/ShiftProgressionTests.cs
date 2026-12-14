@@ -89,10 +89,10 @@ namespace ValetNgebut.Tests.PlayMode
             yield return WaitUntilState(GameState.ShiftActive);
             Assert.AreEqual(1, _gameManager.CurrentWaveNumber);
 
-            // Lose 1 Star and earn enough money for Star Repair ($12)
+            // Lose 1 Star and earn enough money for Star Repair ($18)
             _economy.DeductStar("Wave 1 Mistake", Vector3.zero);
-            for (int i = 0; i < 6; i++)
-                _economy.AwardPickUpTip(GuestType.Normal, 100f, Vector3.zero, 0f, false); // +$12
+            for (int i = 0; i < 3; i++)
+                _economy.AwardPickUpTip(GuestType.Normal, 100f, Vector3.zero, 0f, false); // +$7 each = $21
             Assert.AreEqual(4, _economy.Stars);
 
             ResolveWholeWave(2);

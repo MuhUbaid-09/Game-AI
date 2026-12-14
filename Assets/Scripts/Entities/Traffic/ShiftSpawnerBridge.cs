@@ -194,6 +194,12 @@ namespace ValetNgebut.Entities
             Color color = PickCarColor(data, guestType);
 
             car.Initialize(data, guestType, color, lobbyZone, pickUpZone);
+            if (shiftManager != null && shiftManager.ActiveShift != null)
+            {
+                car.SetParkedDurationRange(
+                    shiftManager.ActiveShift.parkedDurationMin,
+                    shiftManager.ActiveShift.parkedDurationMax);
+            }
 
             var physics = car.GetComponent<CarPhysics2D>();
             if (physics != null)

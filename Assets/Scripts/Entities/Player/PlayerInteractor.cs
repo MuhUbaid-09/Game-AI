@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using ValetNgebut.Core;
+using ValetNgebut.Data;
 using ValetNgebut.Input;
 
 namespace ValetNgebut.Entities
@@ -118,6 +119,7 @@ namespace ValetNgebut.Entities
             _movement.SetControlEnabled(true);
             OnDrivingStateChanged?.Invoke(false);
             GameEvents.RaiseCameraTargetChanged(transform, _rb);
+            GameEvents.RaiseVehicleAudioUpdated(false, 0f, false, CarType.CityCar);
             GameEvents.RaiseAudioSfx("CarDoor");
         }
 
@@ -143,6 +145,7 @@ namespace ValetNgebut.Entities
             _movement?.SetControlEnabled(true);
             OnDrivingStateChanged?.Invoke(false);
             GameEvents.RaiseCameraTargetChanged(transform, _rb);
+            GameEvents.RaiseVehicleAudioUpdated(false, 0f, false, CarType.CityCar);
         }
 
         private void HandleInteractPressed()

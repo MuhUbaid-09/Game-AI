@@ -18,10 +18,16 @@ MonoBehaviour:
   rushHourRemainingSec: 35
   totalGuests: 7
   rushHourTriggerRatio: 0.35
-  spawnIntervalMin: 7.5
-  spawnIntervalMax: 10.5
+  spawnIntervalMin: 12
+  spawnIntervalMax: 16
   allowedCarTypes: 000000000100000002000000
+  allowedCarWeights:
+  - 0.5
+  - 0.3
+  - 0.2
   vipChance: 0.15
+  parkedDurationMin: 24
+  parkedDurationMax: 40
   dropOffPatienceSec: 27
   pickUpPatienceSec: 31
   npcTrafficActive: 1

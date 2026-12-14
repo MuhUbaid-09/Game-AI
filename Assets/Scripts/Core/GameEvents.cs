@@ -26,6 +26,7 @@ namespace ValetNgebut.Core
         public static event Action<Transform, Rigidbody2D> OnCameraTargetChanged;
         public static event Action<float, float> OnCameraShakeRequested;
         public static event Action<string> OnAudioSfxRequested;
+        public static event Action<bool, float, bool, CarType> OnVehicleAudioUpdated;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearAll()
@@ -47,6 +48,7 @@ namespace ValetNgebut.Core
             OnCameraTargetChanged = null;
             OnCameraShakeRequested = null;
             OnAudioSfxRequested = null;
+            OnVehicleAudioUpdated = null;
         }
 
         public static void RaiseGameStateChanged(GameState state) => OnGameStateChanged?.Invoke(state);
@@ -69,5 +71,7 @@ namespace ValetNgebut.Core
         public static void RaiseCameraTargetChanged(Transform target, Rigidbody2D body = null) => OnCameraTargetChanged?.Invoke(target, body);
         public static void RaiseCameraShake(float intensity, float duration) => OnCameraShakeRequested?.Invoke(intensity, duration);
         public static void RaiseAudioSfx(string key) => OnAudioSfxRequested?.Invoke(key);
+        public static void RaiseVehicleAudioUpdated(bool active, float speedRatio01, bool isDrifting, CarType carType)
+            => OnVehicleAudioUpdated?.Invoke(active, speedRatio01, isDrifting, carType);
     }
 }

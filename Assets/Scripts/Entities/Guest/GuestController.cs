@@ -29,6 +29,8 @@ namespace ValetNgebut.Entities
         private float _remainingPatience = 28f;
         private bool _timerActive;
         private bool _isInsideCar;
+        private bool _waitingForCarAfterRageQuit;
+        private bool _isDrivingToRageQuitGuest;
 
         public GuestMode ActiveMode { get; private set; } = GuestMode.DropOff;
         public GuestType GuestType => _car != null ? _car.GuestType : GuestType.Normal;
@@ -90,6 +92,15 @@ namespace ValetNgebut.Entities
 
         private void Update()
         {
+            if (_waitingForCarAfterRageQuit)
+            {
+                if (_car == null)
+                {
+                    Destroy(gameObject);
+                }
+                return;
+            }
+
             if (!_timerActive) return;
 
             if (ActiveMode == GuestMode.DropOff && _car != null)
@@ -171,12 +182,18 @@ namespace ValetNgebut.Entities
                 case CarState.DrivenToPark:
                 case CarState.Parked:
                 case CarState.Leaving:
+                    if (_isDrivingToRageQuitGuest)
+                        break;
                     _isInsideCar = false;
                     _timerActive = false;
                     SetVisualVisible(false);
                     OnWaitingStateChanged?.Invoke(ActiveMode, false);
                     if (next == CarState.Leaving)
+                    {
+                        if (_waitingForCarAfterRageQuit)
+                            ReleasePickUpWaitPointIfReserved();
                         Destroy(gameObject);
+                    }
                     break;
             }
         }
@@ -199,7 +216,6 @@ namespace ValetNgebut.Entities
         {
             _isInsideCar = false;
             _timerActive = false;
-            SetVisualVisible(false);
             OnWaitingStateChanged?.Invoke(ActiveMode, false);
 
             _economy?.DeductStar("Tamu Marah (Rage Quit)!", transform.position);
@@ -207,12 +223,14 @@ namespace ValetNgebut.Entities
 
             if (_car == null)
             {
+                SetVisualVisible(false);
                 Destroy(gameObject);
                 return;
             }
 
             if (ActiveMode == GuestMode.DropOff)
             {
+                SetVisualVisible(false);
                 if (_lobbyZone != null && _car.ReservedLobbySlotIndex >= 0)
                 {
                     _lobbyZone.BeginDepartFromSlot(_car.ReservedLobbySlotIndex, _car.transform);
@@ -228,14 +246,15 @@ namespace ValetNgebut.Entities
                 {
                     Destroy(_car.gameObject);
                 }
+                Destroy(gameObject);
             }
             else
             {
-                if (_car.PickUpZone != null && _car.ReservedPickUpQueueIndex >= 0)
-                {
-                    _car.PickUpZone.ReleaseWaitPoint(_car.ReservedPickUpQueueIndex);
-                    _car.ReservedPickUpQueueIndex = -1;
-                }
+                // Pick-Up rage-quit: guest stays visible waiting for their car before leaving
+                _waitingForCarAfterRageQuit = true;
+                SetVisualVisible(true);
+                if (spriteRenderer != null)
+                    spriteRenderer.color = new Color(1f, 0.45f, 0.45f, 1f);
 
                 if (_car.CurrentState == CarState.DrivenToPickUp)
                 {
@@ -249,19 +268,45 @@ namespace ValetNgebut.Entities
                         _car.AssignedSlot = null;
                     }
 
-                    _car.TransitionTo(CarState.Leaving);
                     if (_carAutopilot != null)
                     {
-                        _carAutopilot.FollowParkingLotExit(() => Destroy(_car.gameObject));
+                        _isDrivingToRageQuitGuest = true;
+                        _car.TransitionTo(CarState.Leaving);
+                        var exitPath = _car.PickUpZone != null ? _car.PickUpZone.ExitPath : null;
+                        _carAutopilot.FollowParkingLotToGuestAndExit(
+                            transform.position,
+                            exitPath,
+                            onArrivedAtGuest: () =>
+                            {
+                                _isDrivingToRageQuitGuest = false;
+                                ReleasePickUpWaitPointIfReserved();
+                                if (this != null && gameObject != null)
+                                    Destroy(gameObject);
+                            },
+                            onCompleted: () =>
+                            {
+                                if (_car != null)
+                                    Destroy(_car.gameObject);
+                            });
                     }
                     else
                     {
+                        _car.TransitionTo(CarState.Leaving);
+                        ReleasePickUpWaitPointIfReserved();
                         Destroy(_car.gameObject);
+                        Destroy(gameObject);
                     }
                 }
             }
+        }
 
-            Destroy(gameObject);
+        private void ReleasePickUpWaitPointIfReserved()
+        {
+            if (_car != null && _car.PickUpZone != null && _car.ReservedPickUpQueueIndex >= 0)
+            {
+                _car.PickUpZone.ReleaseWaitPoint(_car.ReservedPickUpQueueIndex);
+                _car.ReservedPickUpQueueIndex = -1;
+            }
         }
 
         private Vector3 GetDropOffStandPosition()

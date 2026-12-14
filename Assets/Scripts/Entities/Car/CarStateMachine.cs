@@ -46,6 +46,12 @@ namespace ValetNgebut.Entities
             maxParkedDuration = seconds;
         }
 
+        public void SetParkedDurationRange(float minSeconds, float maxSeconds)
+        {
+            minParkedDuration = Mathf.Max(2f, minSeconds);
+            maxParkedDuration = Mathf.Max(minParkedDuration, maxSeconds);
+        }
+
         public void TransitionTo(CarState next)
         {
             CarState prev = CurrentState;

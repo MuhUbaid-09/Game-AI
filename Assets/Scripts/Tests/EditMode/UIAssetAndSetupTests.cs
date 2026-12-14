@@ -106,6 +106,23 @@ namespace ValetNgebut.Tests.EditMode
                     }
                 }
 
+                // All core UI panels must exist (prevents stripped MainCanvas regressions)
+                string[] requiredPanels =
+                {
+                    "HUDPanel", "MainMenuPanel", "ShiftIntroPanel", "PausePanel",
+                    "ShiftSummaryPanel", "UpgradeShopPanel", "GameOverPanel", "VictoryPanel"
+                };
+                foreach (string panelName in requiredPanels)
+                {
+                    Assert.IsNotNull(canvas.transform.Find(panelName), $"MainCanvas is missing required panel: {panelName}");
+                }
+
+                // StarRepairBar must exist with NO duplicate small StarRepairStatusPill
+                var repairBar = canvas.transform.Find("UpgradeShopPanel/ShopContainer/StarRepairBar");
+                Assert.IsNotNull(repairBar, "UpgradeShopPanel must include StarRepairBar.");
+                Assert.IsNull(canvas.transform.Find("UpgradeShopPanel/ShopContainer/StarRepairStatusPill"),
+                    "Duplicate StarRepairStatusPill must not exist alongside StarRepairBar.");
+
                 // StarRepairButton & 5-pip upgrade cards must be present
                 var starRepairBtn = canvas.GetComponentsInChildren<UnityEngine.UI.Button>(true)
                     .FirstOrDefault(b => b.name == "StarRepairButton");
@@ -119,6 +136,25 @@ namespace ValetNgebut.Tests.EditMode
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void CarPrefabs_HaveExtendedCollisionImmunity()
+        {
+            string[] carPrefabs =
+            {
+                "Assets/Prefabs/CityCar.prefab",
+                "Assets/Prefabs/SportCar.prefab",
+                "Assets/Prefabs/SUVCar.prefab"
+            };
+            foreach (string path in carPrefabs)
+            {
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go, $"Missing car prefab: {path}");
+                var dmg = go.GetComponent<ValetNgebut.Entities.CarDamageHandler>();
+                Assert.IsNotNull(dmg, $"Missing CarDamageHandler on {path}");
+                Assert.GreaterOrEqual(dmg.HitCooldownSeconds, 2.0f, $"Collision immunity cooldown should be >= 2.0s on {path}");
             }
         }
 

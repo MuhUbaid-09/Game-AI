@@ -134,6 +134,29 @@ namespace ValetNgebut.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GrantCollisionImmunity_ProtectsCarAndPlayerKnockbackDuringGraceWindow()
+        {
+            int wallLayer = LayerMask.NameToLayer("WallPillar");
+            if (wallLayer < 0) wallLayer = 0;
+
+            _damage.GrantCollisionImmunity(0.45f);
+            Assert.IsTrue(_damage.IsCollisionImmune);
+            Assert.IsFalse(_damage.ApplyCollisionHit(wallLayer), "Car must ignore hits while collision immunity is active.");
+            Assert.AreEqual(100f, _damage.CurrentHealth, 0.01f);
+
+            yield return new WaitForSeconds(0.50f);
+            Assert.IsFalse(_damage.IsCollisionImmune);
+            Assert.IsTrue(_damage.ApplyCollisionHit(wallLayer));
+            Assert.AreEqual(75f, _damage.CurrentHealth, 0.01f);
+
+            // Player on-foot knockback immunity prevents immediate stun-lock
+            var pMove = _playerGo.GetComponent<PlayerMovement>();
+            Assert.IsTrue(pMove.ApplyKnockback(Vector2.right * 3f, 0.1f));
+            Assert.IsTrue(pMove.IsKnockbackImmune);
+            Assert.IsFalse(pMove.ApplyKnockback(Vector2.left * 3f, 0.1f), "Repeat knockback must be ignored during immunity window.");
+        }
+
+        [UnityTest]
         public IEnumerator CarRelativeDriving_HasRealMomentumAndNoSpinInPlace()
         {
             // 1. Zero turn rate when stationary or creeping below MinSteerSpeed (0.40 u/s)

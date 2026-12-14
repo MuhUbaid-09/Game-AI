@@ -16,10 +16,14 @@ namespace ValetNgebut.Data
         [Range(0.05f, 0.9f)] public float rushHourTriggerRatio = 0.35f;
 
         [Header("Guest Car Spawning")]
-        public float spawnIntervalMin = 10f;
-        public float spawnIntervalMax = 14f;
+        public float spawnIntervalMin = 14f;
+        public float spawnIntervalMax = 18f;
         public CarType[] allowedCarTypes = { CarType.CityCar };
+        [Tooltip("Optional relative weights matching allowedCarTypes (e.g., 0.8, 0.2).")]
+        public float[] allowedCarWeights;
         [Range(0f, 1f)] public float vipChance = 0f;
+        public float parkedDurationMin = 28f;
+        public float parkedDurationMax = 46f;
         public float dropOffPatienceSec = 28f;
         public float pickUpPatienceSec = 32f;
 
